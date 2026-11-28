@@ -145,6 +145,7 @@ Release commit: `34c51d6` · Command: `npm run test:unit && npm run test:api && 
 | TC-E2E-02 | BR-01 | E2E | `e2e/system.spec.js`: TC-E2E-02 Duplicate Prevention UI (answered badge + disabled form on revisit + 409 DUPLICATE_RESPONSE on resubmit) | Pass (1.1s) |
 | TC-E2E-03 | FR-04, NFR-03 | E2E + API | `e2e/system.spec.js`: TC-E2E-03 Role Restriction (respondent URL navigation shows Not Allowed; API 403) | Pass (0.8s) |
 | TC-E2E-04 | FR-01, FR-02, NFR-06 | E2E | `e2e/system.spec.js`: TC-E2E-04 Login/Logout/Back-Button (invalid login error, valid login, logout, back button guard) | Pass (1.1s) |
+| TC-E2E-05 | FR-04, NFR-03 | E2E | `e2e/system-f01.spec.js`: TC-E2E-05 owner opening /surveys sees Not Allowed (regression for UAT finding F-01) | Pass (regression, Part D) |
 | TC-MAN-01 | NFR-08 | Manual | `docs/sprints/sprint-1/manual-tests/TC-MAN-01-readme-walkthrough.md` | Pass (6 commands executed, 18 unit + 79 API pass) |
 | TC-MAN-02 | NFR-09 | Manual | `docs/sprints/sprint-1/manual-tests/TC-MAN-02-ui-state-checklist.md` | Pass (33/33 states checked across all screens) |
 
