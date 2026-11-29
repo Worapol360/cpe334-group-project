@@ -1,6 +1,6 @@
 # Sprint 1 API Specification
 
-Version v0.1 – 2026-11-10. Conventions, error envelope, HTTP status policy and the endpoint catalogue are in `../../system-sds.md` §6; role matrix in §7. Identity and role always come from the session; client-sent `ownerId`, `respondentId`, `role`, `status` are ignored.
+Version v0.2 – 2026-11-28. Conventions, error envelope, HTTP status policy and the endpoint catalogue are in `../../system-sds.md` §6; role matrix in §7. Identity and role always come from the session; client-sent `ownerId`, `respondentId`, `role`, `status` are ignored.
 
 ---
 
@@ -8,11 +8,18 @@ Version v0.1 – 2026-11-10. Conventions, error envelope, HTTP status policy and
 | Method & path | Request | Success | Errors |
 |---|---|---|---|
 | `GET /api/health` | – | `200 {"status":"ok","version":"<APP_VERSION>"}` | – |
-| `POST /api/auth/login` | `{"email":"...","password":"..."}` | `200 {"user":{"id","displayName","role"}}` + `Set-Cookie` session | 401 `INVALID_CREDENTIALS`; 422 `VALIDATION_ERROR` |
-| `GET /api/auth/me` | cookie | `200 {"user":{"id","displayName","role"}}` | 401 `UNAUTHENTICATED` |
+| `POST /api/auth/login` | `{"email":"...","password":"..."}` | `200 {"user":{"id","displayName","role"}}` + `Set-Cookie` session (`sid`, HttpOnly, Lax, Max-Age = `SESSION_ABSOLUTE_MINUTES * 60`) | 401 `INVALID_CREDENTIALS`; 422 `VALIDATION_ERROR` |
+| `GET /api/auth/me` | cookie | `200 {"user":{"id","displayName","role"}}` (renews `last_activity_at`) | 401 `UNAUTHENTICATED` (expired or revoked) |
 | `POST /api/auth/logout` | cookie | `204`, cookie cleared, session revoked | 401 `UNAUTHENTICATED` |
 
-Responses never contain `password_hash`, token hashes or stack traces.
+Session lifecycle notes (CHG-03):
+- Login sets cookie `sid` with Max-Age = `SESSION_ABSOLUTE_MINUTES * 60` (default 28800s / 8h).
+- Every successful authenticated request renews `last_activity_at = NOW()`.
+- A session is rejected with 401 `UNAUTHENTICATED` if either:
+  1. Idle timeout is exceeded: `now - last_activity_at >= SESSION_IDLE_MINUTES * 60_000` (default 30 min).
+  2. Absolute ceiling is reached: `now - created_at >= SESSION_ABSOLUTE_MINUTES * 60_000` (default 480 min).
+- `SESSION_TTL_MINUTES` is deprecated and ignored.
+- Responses never contain `password_hash`, token hashes or stack traces.
 
 ---
 
@@ -93,3 +100,12 @@ Check order: authenticate → role → survey exists → status published → du
 Percent rule (largest remainder): `tenths = floor(count / responseCount × 1000)` (integer tenths of a percent), then the leftover tenths needed to reach 1000 (i.e. 100.0 %) are distributed one each to the largest fractional remainders, ties broken by lower position in the `options` array, and each option is `tenths / 10`. Percentages therefore always sum to exactly 100.0 when `responseCount > 0` — e.g. three votes split 1/1/1 → 33.4, 33.3, 33.3 (naive rounding would give 99.7 for 9 options × 31 votes plus 1 option × 21 votes of 300) — and are `0` when `responseCount` is 0.
 
 Errors: 401; 403 (role or not owner); 404 unknown survey.
+
+---
+
+## Revision history
+
+| Version | Date | Author | Change |
+|---|---|---|---|
+| v0.1 | 2026-11-10 | `<A>`, `<B>` | Initial baseline |
+| v0.2 | 2026-11-28 | Worapol360, aranedlek | Revised F-01 for CHG-03: updated login Set-Cookie Max-Age, documented sliding renewal and dual idle/absolute expiration rules |

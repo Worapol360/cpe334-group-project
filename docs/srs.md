@@ -93,7 +93,7 @@ Free-text and multi-select questions, editing/deleting drafts, closing surveys, 
 | NFR-03 | 100% of protected endpoints enforce role and ownership on the backend; violations give HTTP 403 and no resource data. | Authorization matrix test (TC-INT-01) + per-feature tests | 1 |
 | NFR-04 | Under 5 concurrent identical submissions from one respondent to one survey, exactly 1 response row exists afterwards. | Concurrency API test (TC-F04-04) | 1 |
 | NFR-05 | Saving a response (response + all answers) and creating a survey (survey + questions + options) are atomic: after an injected failure no partial rows remain. | Rollback tests (TC-F02-12, TC-F04-15) | 1 |
-| NFR-06 | Sessions expire after `SESSION_TTL_MINUTES` (default 60); expired or logged-out sessions are rejected with 401; logout revokes the session server-side. | TC-F01-06, TC-F01-08, TC-INT-04 | 1 |
+| NFR-06 | Sessions expire under a two-part policy (CHG-03): sliding idle timeout of `SESSION_IDLE_MINUTES` (default 30) renewed on every authenticated request, and absolute maximum lifetime of `SESSION_ABSOLUTE_MINUTES` (default 480 / 8 hours) from session creation. `SESSION_TTL_MINUTES` is deprecated and ignored. Expired or logged-out sessions are rejected with 401; logout revokes the session server-side. | TC-F01-06, TC-F01-08, TC-INT-04, TC-F01-16..23 | 1 → Lab 7 |
 | NFR-07 | Error responses contain only error code, a safe message and optional field errors; no stack trace, SQL, file path or secret. | Induced-error test (TC-INT-06) | 1 |
 | NFR-08 | From a clean clone, a developer can set up, migrate, seed, run and test the app using only the commands in README (≤ 6 commands); seed is idempotent; all configuration is read from environment variables; no real secret in Git. | Manual clean-clone run (TC-MAN-01), TC-F01-11, TC-INT-03 | 1 |
 | NFR-09 | Every screen that loads data has loading, empty and error states; validation errors appear next to the field. | E2E tests + manual checklist (TC-MAN-02) | 1 |
@@ -142,3 +142,4 @@ Free-text and multi-select questions, editing/deleting drafts, closing surveys, 
 | Version | Date | Author | Change |
 |---|---|---|---|
 | v0.1 | 2026-11-10 | `<A>`, `<B>` | Initial baseline |
+| v0.2 | 2026-11-28 | Worapol360, aranedlek | Revised NFR-06 for CHG-03: replaced fixed TTL with sliding idle timeout (30 min) and absolute max (8 h) |

@@ -83,6 +83,14 @@ Release commit: `34c51d6` · Command: `npm run test:unit && npm run test:api && 
 | AC-F01-09 | TC-F01-05 | `tests/api/f01-api.test.js`: TC-F01-05 | Pass |
 | AC-F01-10 | TC-F01-11 | `tests/api/f01-api.test.js`: TC-F01-11 | Pass |
 | AC-F01-11 | TC-F01-15 | `tests/api/f01-api.test.js`: TC-F01-15 | Pass |
+| AC-F01-12 | TC-F01-16 | `tests/api/f01-api.test.js`: TC-F01-16 | Planned (CHG-03) |
+| AC-F01-13 | TC-F01-17 | `tests/api/f01-api.test.js`: TC-F01-17 | Planned (CHG-03) |
+| AC-F01-14 | TC-F01-18 | `tests/api/f01-api.test.js`: TC-F01-18 | Planned (CHG-03) |
+| AC-F01-15 | TC-F01-19 | `tests/api/f01-api.test.js`: TC-F01-19 | Planned (CHG-03) |
+| AC-F01-16 | TC-F01-20 | `tests/unit/f01-unit.test.js`: TC-F01-20 | Planned (CHG-03) |
+| AC-F01-17 | TC-F01-21 | `tests/unit/f01-unit.test.js`: TC-F01-21 | Planned (CHG-03) |
+| AC-F01-18 | TC-F01-22 | `tests/integration/system.test.js`: TC-F01-22 | Planned (CHG-03) |
+| AC-F01-19 | TC-F01-23 | `tests/api/f01-api.test.js`: TC-F01-23 | Planned (CHG-03) |
 | AC-F02-01 | TC-F02-01, 02 | `tests/api/f02-api.test.js`: TC-F02-01, TC-F02-02 | Pass |
 | AC-F02-02 | TC-F02-03 | `tests/unit/f02-unit.test.js`: TC-F02-03; `tests/api/f02-api.test.js`: TC-F02-03 | Pass |
 | AC-F02-03 | TC-F02-04 | `tests/unit/f02-unit.test.js`: TC-F02-04 | Pass |
@@ -193,7 +201,7 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F01-05 | 09 | API | – | POST login with missing/empty/non-string fields | 422 with field errors, no stack trace |
 | TC-F01-06 | 03 | API/DB | active session | POST logout, then GET me with old cookie | 204 then 401; `revoked_at` not null |
 | TC-F01-07 | 04 | API | no cookie / garbage cookie | GET me and a protected probe route | 401 UNAUTHENTICATED, no data |
-| TC-F01-08 | 05 | API | session with TTL overridden / clock advanced | GET me | 401 |
+| TC-F01-08 | 05 | API | session expired by idle or absolute | GET me | 401 UNAUTHENTICATED |
 | TC-F01-09 | 06 | API/DB | seeded users | Read `password_hash`; verify with hash lib | not equal to plaintext; verify = true |
 | TC-F01-10 | 07 | Unit + API | test-only route guarded by owner role | call as respondent, as owner | 403 / 200 |
 | TC-F01-11 | 10 | Integration | empty DB | migrate, seed, seed again | 4 users total, no duplicates |
@@ -201,6 +209,14 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F01-13 | 08 | E2E | logged-in user | visit protected page logged out; click Logout | redirect to `/login`; after logout redirected, back button shows no data |
 | TC-F01-14 | 06 | API | login and me | inspect response JSON keys | no `password_hash` / token hash |
 | TC-F01-15 | 11 | API | no session | GET `/api/health` | 200 with status and version |
+| TC-F01-16 | 12 | API/DB | active session with `last_activity_at` at 29:59 ago | GET me | 200, user body; `last_activity_at` updated to current time |
+| TC-F01-17 | 13 | API/DB | session with `last_activity_at` at 30:00 ago | GET me | 401 UNAUTHENTICATED, standard envelope, no user data |
+| TC-F01-18 | 14 | API/DB | session created 7:59:59 ago with recent activity | GET me | 200, user body |
+| TC-F01-19 | 15 | API/DB | session created 8:00:00 ago with activity seconds earlier | GET me | 401 UNAUTHENTICATED (absolute ceiling overrides activity) |
+| TC-F01-20 | 16 | Unit | empty/unset env vars | load config | defaults `SESSION_IDLE_MINUTES=30`, `SESSION_ABSOLUTE_MINUTES=480`, `SESSION_TTL_MINUTES` ignored |
+| TC-F01-21 | 17 | Unit | invalid config (`idle=0`, `idle=-5`, `abs=0`, `idle > abs`) | load config / startup validation | throws error, process startup halted |
+| TC-F01-22 | 18 | DB/Integration | DB with sessions created before migration | run migration | column `last_activity_at` created with backfill `last_activity_at = created_at` |
+| TC-F01-23 | 19 | API | Owner and Respondent sessions under boundary conditions | GET me / protected route | identical 401/200 results for both roles |
 
 ### F-02 Survey Creation with Questions
 | Test | AC | Level | Precondition / input | Action | Expected |
@@ -290,3 +306,4 @@ Each test links to its AC (`feature-specs.md`).
 | v0.1 | 2026-11-10 | Initial version | – |
 | v0.2 | 2026-11-14 | F-05 v0.2: counts 8/9 → 13/18 (totals 56/88); TC-F05-03 and TC-F05-09 revised; TC-F05-10..13 and TC-F05-15..19 added; TC-F05-14 reserved | #6 change request |
 | v0.3 | 2026-11-14 | F-05 v0.3: counts 13/18 → 14/21 (totals 57/91); TC-F05-20 (varied response counts), TC-F05-21 (retry variants), TC-F05-22 (long option labels) added; §6 rows for AC-F05-10, 12, 14 updated | Change request 2 from teammate review |
+| v0.4 | 2026-11-28 | F-01 revised (CHG-03): TC-F01-08 updated; TC-F01-16..23 added in §11 for idle/absolute boundaries, sliding renewal, startup config validation, migration backfill, and role parity; §6 traceability rows added for AC-F01-12..19 | Change request CHG-03 (issue #51) |
