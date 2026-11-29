@@ -72,7 +72,7 @@ erDiagram
 | Table | Fields | Constraints / notes |
 |---|---|---|
 | `users` | id PK, email, password_hash, display_name, role (`owner`/`respondent`), created_at | `UNIQUE(email)`, `CHECK role IN (...)`, hash never exposed |
-| `sessions` | id PK, token_hash, user_id FK, created_at, expires_at, revoked_at NULL | `UNIQUE(token_hash)`; token stored hashed (SHA-256) |
+| `sessions` | id PK, token_hash, user_id FK, created_at, last_activity_at, expires_at, revoked_at NULL | `UNIQUE(token_hash)`; token stored hashed (SHA-256); `last_activity_at` (CHG-03) tracks sliding activity with backfill `last_activity_at = created_at` |
 | `surveys` | id PK, owner_id FK→users, title, description NULL, status (`draft`/`published`/`closed`), mode, created_at, published_at NULL | `CHECK status IN (...)`, `CHECK mode='identified'`; ownership link = owner_id |
 | `questions` | id PK, survey_id FK, position, text, type (`single_choice`/`rating`) | `UNIQUE(survey_id, position)`, `CHECK type IN (...)` |
 | `question_options` | id PK, question_id FK, position, label | `UNIQUE(question_id, position)` |
@@ -172,11 +172,11 @@ Primary-key type (integer or UUID) is a stack decision. Rating scale is fixed 1�
 |---|---|
 | Credentials | email + password; accounts seeded in Sprint 1 |
 | Password storage | argon2id or bcrypt (cost ≥ 10), per-password salt; never logged or returned |
-| Login | Verify hash; on success create session: 32-byte random token; store SHA-256 of token in `sessions` with `expires_at = now + SESSION_TTL_MINUTES`; set cookie `HttpOnly; SameSite=Lax; Path=/; Secure` (Secure off only for local HTTP) |
+| Login | Verify hash; on success create session: 32-byte random token; store SHA-256 of token in `sessions` with `created_at = now`, `last_activity_at = now`, `expires_at = now + SESSION_ABSOLUTE_MINUTES`; set cookie `sid` (`HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age = SESSION_ABSOLUTE_MINUTES * 60`) (Secure off only for local HTTP) |
 | Failure | Same 401 `INVALID_CREDENTIALS` and similar response for unknown email and wrong password |
-| Current user | Middleware loads session by hashed token; rejects missing, unknown, expired or revoked sessions with 401; exposes `{id, displayName, role}` |
+| Current user | Middleware loads session by hashed token; rejects missing, unknown, expired (idle >= SESSION_IDLE_MINUTES or age >= SESSION_ABSOLUTE_MINUTES) or revoked sessions with 401; on successful request updates `last_activity_at = now`; exposes `{id, displayName, role}` |
 | Logout | Sets `revoked_at`, clears cookie; subsequent use of the token → 401 |
-| Expiry | Absolute lifetime (default 60 min); no sliding renewal in Sprint 1 |
+| Expiry | Two-part policy (CHG-03): sliding idle timeout (`SESSION_IDLE_MINUTES`, default 30 min) renewed on every authenticated request, and absolute maximum ceiling (`SESSION_ABSOLUTE_MINUTES`, default 480 min = 8 hours). `SESSION_TTL_MINUTES` is deprecated and ignored. Startup validates positive values and `idle <= absolute`. |
 | CSRF | SameSite=Lax cookie + JSON-only state-changing endpoints (documented limitation: no CSRF token in Sprint 1) |
 | Known limitation | No login rate limiting in Sprint 1 |
 
@@ -189,7 +189,9 @@ Primary-key type (integer or UUID) is a stack decision. Rating scale is fixed 1�
 | `LOG_LEVEL` | no | logging verbosity | `info` |
 | `APP_VERSION` | no | commit SHA exposed by `/api/health` | `dev` (set at build) |
 | `CORS_ALLOWED_ORIGINS` | no | allowed UI origin(s) if UI is served separately | `http://localhost:5173` |
-| `SESSION_TTL_MINUTES` | no | session lifetime | `60` |
+| `SESSION_IDLE_MINUTES` | no | sliding idle session timeout in minutes (default 30, CHG-03) | `30` |
+| `SESSION_ABSOLUTE_MINUTES` | no | absolute maximum session lifetime in minutes (default 480 / 8h, CHG-03) | `480` |
+| `SESSION_TTL_MINUTES` | no | *(deprecated & ignored)* replaced by `SESSION_IDLE_MINUTES` and `SESSION_ABSOLUTE_MINUTES` | `60` |
 | `COOKIE_SECURE` | no | set `true` behind HTTPS | `false` locally |
 | `POSTGRES_USER` | no | local DB superuser (docker compose) | `feedbackloop` |
 | `POSTGRES_PASSWORD` | **yes** | local DB password (docker compose) | `<set locally>` |
@@ -237,3 +239,4 @@ TDD for BR-01, BR-02, BR-03, BR-06 and the authorization rules: commit failing t
 |---|---|---|---|
 | v0.1 | 2026-11-10 | `<A>`, `<B>` | Initial baseline |
 | v0.2 | 2026-11-11 | `<A>`, `<B>` | Added POSTGRES_* and DATABASE_URL_TEST to §9; documented local DB and test database setup (F-01, Issue #02) |
+| v0.3 | 2026-11-28 | Worapol360, aranedlek | CHG-03 session policy: added `last_activity_at` to `sessions` table in §4; updated §8 authentication design with sliding idle timeout (30 min) and absolute max (8 h); updated §9 configuration with `SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_MINUTES`, and marked `SESSION_TTL_MINUTES` deprecated |

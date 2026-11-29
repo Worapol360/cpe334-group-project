@@ -1,6 +1,6 @@
 # Sprint 1 Feature Specifications
 
-Version v0.1 – 2026-11-10. Feature design, business rules, data, acceptance criteria (AC), feature-level Definition of Done, completion evidence and revision history for F-01 … F-05. Detailed UI behaviour is in `ui-spec.md`, API contracts in `api-spec.md`, and test specification (STS), system tests and Product DoD in `tests.md`. Requirement IDs refer to `../../srs.md`.
+Version v0.4 – 2026-11-28. Feature design, business rules, data, acceptance criteria (AC), feature-level Definition of Done, completion evidence and revision history for F-01 … F-05. Detailed UI behaviour is in `ui-spec.md`, API contracts in `api-spec.md`, and test specification (STS), system tests and Product DoD in `tests.md`. Requirement IDs refer to `../../srs.md`.
 
 ---
 
@@ -29,16 +29,21 @@ Version v0.1 – 2026-11-10. Feature design, business rules, data, acceptance cr
 **Business rules / validation.**
 * Email and password are required, strings, email ≤ 254 chars, password ≤ 128 chars.
 * Unknown email and wrong password give the same 401 `INVALID_CREDENTIALS` response.
-* Session lifetime = `SESSION_TTL_MINUTES` (default 60); expired/revoked/unknown tokens → 401 `UNAUTHENTICATED`.
+* Session policy (CHG-03): two-part policy combining sliding idle timeout and absolute maximum lifetime:
+  1. Sliding idle timeout of `SESSION_IDLE_MINUTES` (default 30 min): renewed on every successful authenticated request. Expired if `now - last_activity_at >= SESSION_IDLE_MINUTES * 60_000`.
+  2. Absolute maximum ceiling of `SESSION_ABSOLUTE_MINUTES` (default 480 min = 8 hours): measured from `created_at`. Expired if `now - created_at >= SESSION_ABSOLUTE_MINUTES * 60_000` even if active seconds earlier.
+  3. `SESSION_TTL_MINUTES` is deprecated and ignored.
+  4. Both conditions must hold for a session to be valid. Expired/revoked/unknown tokens → 401 `UNAUTHENTICATED`.
+  5. Startup configuration validation: application fails to start if `SESSION_IDLE_MINUTES <= 0`, `SESSION_ABSOLUTE_MINUTES <= 0`, or `SESSION_IDLE_MINUTES > SESSION_ABSOLUTE_MINUTES`.
 * Role guard `requireRole(role)` returns 403 `FORBIDDEN` when the session role differs.
 * Identity and role are never taken from the request body.
 
 **Permissions.** Login and health: public. Logout and `me`: any authenticated user.
 
-**Failure / boundary cases.** missing fields; wrong types; very long password; expired session; revoked session; garbage cookie; two logins by the same user (each gets its own session).
+**Failure / boundary cases.** missing fields; wrong types; very long password; expired session (idle or absolute); revoked session; garbage cookie; two logins by the same user (each gets its own session); invalid startup configuration.
 
 ### Data specification
-Migration `001_users_sessions`: tables `users` and `sessions` as defined in `system-sds.md` §4. Seed (idempotent) creates 2 owners, 2 respondents (passwords hashed from `SEED_PASSWORD`) – see SDS §4.1. Other layers: no change.
+Migration `001_users_sessions`: tables `users` and `sessions` as defined in `system-sds.md` §4. Migration `003_sessions_last_activity_at` (CHG-03) adds column `last_activity_at TIMESTAMP(3)` NOT NULL with backfill `last_activity_at = created_at`. Seed (idempotent) creates 2 owners, 2 respondents (passwords hashed from `SEED_PASSWORD`) – see SDS §4.1. Other layers: no change.
 
 ### Acceptance criteria
 | AC | Criterion (observable) |
@@ -47,13 +52,21 @@ Migration `001_users_sessions`: tables `users` and `sessions` as defined in `sys
 | AC-F01-02 | Wrong password and unknown email → 401 `INVALID_CREDENTIALS`, identical response shape, no cookie |
 | AC-F01-03 | After logout the same cookie gets 401 on `me`; session row has `revoked_at` set |
 | AC-F01-04 | Request without cookie or with garbage cookie to a protected endpoint → 401, body contains no private data |
-| AC-F01-05 | Session past `expires_at` → 401 |
+| AC-F01-05 | Session expired by either idle timeout (`now - last_activity_at >= SESSION_IDLE_MINUTES * 60_000`) or absolute ceiling (`now - created_at >= SESSION_ABSOLUTE_MINUTES * 60_000`) → 401 `UNAUTHENTICATED`, standard error envelope, no session/user data, cookie untouched |
 | AC-F01-06 | Stored `password_hash` ≠ plaintext and verifies with the hash library; seed stores hashes; no API response contains `password_hash` |
 | AC-F01-07 | A route protected by `requireRole('owner')` returns 403 `FORBIDDEN` for a respondent session and passes for an owner (boundary: role comes from DB session, not request) |
 | AC-F01-08 | UI: invalid login shows error; valid login shows navbar with user and Logout and lands on role home; anonymous visit to protected page redirects to `/login`; logout returns to `/login` |
 | AC-F01-09 | Missing/empty/non-string email or password → 422 `VALIDATION_ERROR` with field errors; error body contains no internals |
 | AC-F01-10 | On an empty DB, migrate + seed creates exactly 2 owners and 2 respondents; running seed again creates no duplicates |
 | AC-F01-11 | `GET /api/health` returns 200 `{status, version}` without a session and without private data |
+| AC-F01-12 | Idle boundary (29:59 valid, renewal): A request at idle 29:59 succeeds and updates `last_activity_at` to the request timestamp |
+| AC-F01-13 | Idle boundary (30:00 expired): A request at idle ≥ 30:00 returns 401 `UNAUTHENTICATED`, standard envelope, no private data, cookie untouched |
+| AC-F01-14 | Absolute boundary (< 8:00:00 valid): A session created < 8:00:00 ago with recent activity succeeds |
+| AC-F01-15 | Absolute boundary (≥ 8:00:00 expired): A session created ≥ 8:00:00 ago returns 401 `UNAUTHENTICATED` even if active seconds earlier (absolute wins over activity) |
+| AC-F01-16 | Startup config valid defaults: When `SESSION_IDLE_MINUTES` and `SESSION_ABSOLUTE_MINUTES` are unset, they default to 30 and 480 respectively; `SESSION_TTL_MINUTES` is ignored |
+| AC-F01-17 | Startup config validation failure: Startup fails with an error if `SESSION_IDLE_MINUTES <= 0`, `SESSION_ABSOLUTE_MINUTES <= 0`, or `SESSION_IDLE_MINUTES > SESSION_ABSOLUTE_MINUTES` |
+| AC-F01-18 | Migration and backfill: Migration adds `last_activity_at TIMESTAMP(3)` NOT NULL with backfill `last_activity_at = created_at` for all existing session rows |
+| AC-F01-19 | Role parity: The two-part session policy applies identically to Owner and Respondent sessions |
 
 ### Definition of Done (feature)
 Product DoD (see `tests.md` §5) plus: all TC-F01-* executed and passing with output kept; TC-F01-03/06/08/10 followed TDD (failing then passing evidence); README setup (install, env, migrate, seed, run, test) verified on a clean clone; `.env.example` lists all variables in SDS §9; no secrets committed; PR reviewed by B with a specific finding recorded.
@@ -485,3 +498,4 @@ Product DoD plus: aggregation function covered by unit tests with the fixture ab
 | v0.1 | 2026-11-10 | Initial contract | – |
 | v0.2 | 2026-11-14 | F-05 revised: largest-remainder percent rule (AC-02, new AC-09), freshness `generatedAt` + `no-store` (new AC-11), Refresh/Updated-at and error/Retry UI (new AC-10, 12), stable testids + responsive layout (AC-08, new AC-13) | #6 change request |
 | v0.3 | 2026-11-14 | F-05 revised: AC-F05-14 added (exact values for 0/1/3/7 responses), AC-F05-10 extended (retry variants, no Retry on 403/404), AC-F05-12 extended (200-character option labels, no overflow at 375/1280 px) | Change request 2 from teammate review: stronger E2E value checks for varied response counts, retry variants, long option labels |
+| v0.4 | 2026-11-28 | F-01 revised (CHG-03): replace fixed TTL with sliding idle timeout (30 min) and absolute max (8 h); AC-F01-05 updated; AC-F01-12..19 added for idle/absolute boundaries, sliding renewal, startup config validation, migration backfill, and role parity | Change request CHG-03 (issue #51) |
