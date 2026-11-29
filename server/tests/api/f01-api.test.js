@@ -285,3 +285,19 @@ describe('TC-F01-15: health', () => {
     expectNoSecrets(res.body);
   });
 });
+
+describe('CHG-03 TC-F01-16 & TC-F01-23: cookie Max-Age and role parity', () => {
+  it('TC-F01-16 & TC-F01-23: owner login sets cookie Max-Age to SESSION_ABSOLUTE_MINUTES (28800s)', async () => {
+    const res = await login(OWNER1, SEED_PASSWORD);
+    expect(res.status).toBe(200);
+    const rawCookie = cookieFrom(res);
+    expect(rawCookie).toMatch(/Max-Age=28800\b/);
+  });
+
+  it('TC-F01-23: respondent login sets cookie Max-Age to SESSION_ABSOLUTE_MINUTES (28800s)', async () => {
+    const res = await login(RESPONDENT1, SEED_PASSWORD);
+    expect(res.status).toBe(200);
+    const rawCookie = cookieFrom(res);
+    expect(rawCookie).toMatch(/Max-Age=28800\b/);
+  });
+});

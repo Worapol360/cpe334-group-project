@@ -1,6 +1,6 @@
 # Requirements Traceability
 
-Version v0.1 – 2026-11-10. Chain: **Requirement → Feature/Responsibility → Sprint → AC → Planned test**. The "Actual test / result" columns are filled in `sprints/sprint-1/tests.md` §6 after execution.
+Version v0.2 – 2026-11-28. Chain: **Requirement → Feature/Responsibility → Sprint → AC → Planned test**. The "Actual test / result" columns are filled in `sprints/sprint-1/tests.md` §6 after execution.
 
 ## 1. Functional requirements
 
@@ -53,7 +53,7 @@ Version v0.1 – 2026-11-10. Chain: **Requirement → Feature/Responsibility →
 | NFR-03 Backend authorization | F-01..F-05; TEST-01 | 1 | AC-F01-07, AC-F02-06, 07, AC-F03-04, 05, AC-F04-10, AC-F05-05 | TC-F01-10, TC-F02-09, 10, TC-F03-05, 06, TC-F04-12, 13, TC-F05-06, TC-INT-01 |
 | NFR-04 Concurrency uniqueness | F-04 | 1 | AC-F04-04 | TC-F04-04, TC-INT-05 |
 | NFR-05 Atomic persistence | F-02, F-04 | 1 | AC-F02-10, AC-F04-12 | TC-F02-12, TC-F04-15 |
-| NFR-06 Session lifecycle | F-01; TEST-01 | 1 | AC-F01-03, 05 | TC-F01-06, 08, TC-INT-04 |
+| NFR-06 Session lifecycle | F-01; TEST-01 | 1 → Lab 7 | AC-F01-03, 05, 12..19 | TC-F01-06, 08, TC-INT-04, TC-F01-16..23 |
 | NFR-07 Safe errors | F-01 (error handler); TEST-01 | 1 | AC-F01-09 | TC-F01-05, TC-INT-06 |
 | NFR-08 Reproducible setup | SYS-01, SYS-02 (F-01); TEST-01 | 1 | AC-F01-10 | TC-F01-11, TC-INT-03, TC-MAN-01 |
 | NFR-09 UI states | F-02..F-05; TEST-01 | 1 | AC-F02-09, AC-F03-09, AC-F04-13, AC-F05-08, 10, 12 | TC-F02-13, 14, TC-F03-11, TC-F04-16, TC-F05-09, 16, 17, 21, 22, TC-MAN-02 |
@@ -77,5 +77,6 @@ Version v0.1 – 2026-11-10. Chain: **Requirement → Feature/Responsibility →
 | CHG-00 | 2026-11-10 | Initial baseline created | Team | all |
 | CHG-01 | 2026-11-14 | F-05 summary contract v0.2: largest-remainder percent rule, freshness (`generatedAt`, `Cache-Control: no-store`), Updated-at/Refresh and error/Retry UI, responsive layout with stable testids; AC-F05-02/08 revised, AC-F05-09..13 added, TC-F05-03/09 revised, TC-F05-10..13 and TC-F05-15..19 added, TC-F05-14 reserved | Team (issue #6) | `sprints/sprint-1/feature-specs.md`, `sprints/sprint-1/api-spec.md`, `sprints/sprint-1/ui-spec.md`, `sprints/sprint-1/tests.md`, FR-11, NFR-09 |
 | CHG-02 | 2026-11-14 | F-05 verification hardening from review 2: contract v0.3 — AC-F05-14 added, AC-F05-10 and AC-F05-12 extended (retry variants, long option labels); TC-F05-20..22 added | Team (issue #6) | `sprints/sprint-1/feature-specs.md`, `sprints/sprint-1/ui-spec.md`, `sprints/sprint-1/tests.md`, FR-11, NFR-09 |
+| CHG-03 | 2026-11-28 | F-01 session policy: replace single fixed TTL with sliding idle timeout (SESSION_IDLE_MINUTES, default 30) and absolute maximum lifetime (SESSION_ABSOLUTE_MINUTES, default 480); deprecate SESSION_TTL_MINUTES; add sessions.last_activity_at with backfill; startup config validation; AC-F01-05 revised, AC-F01-12..19 added; TC-F01-08 revised, TC-F01-16..23 added | Instructor / Team (issue #51) | `docs/srs.md` (NFR-06), `docs/sprints/sprint-1/feature-specs.md` (F-01), `docs/system-sds.md` (§4, §8, §9), `docs/sprints/sprint-1/api-spec.md`, `docs/sprints/sprint-1/tests.md` (§6, §11), NFR-06 |
 
 *(Add a row for each later change; never delete rows.)*

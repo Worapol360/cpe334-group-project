@@ -37,8 +37,8 @@ authRouter.post(
       return;
     }
 
-    const { token } = await createSession(user.id, config.sessionTtlMinutes);
-    res.cookie(SESSION_COOKIE, token, sessionCookieOptions(config.sessionTtlMinutes * 60_000));
+    const { token } = await createSession(user.id, config.sessionAbsoluteMinutes);
+    res.cookie(SESSION_COOKIE, token, sessionCookieOptions(config.sessionAbsoluteMinutes * 60_000));
     res.status(200).json({
       user: { id: user.id, displayName: user.displayName, role: user.role },
     });
