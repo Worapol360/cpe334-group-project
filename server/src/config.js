@@ -2,6 +2,9 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
+import { validateSessionConfig } from './domain/auth.js';
+
+export { validateSessionConfig };
 
 const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const envFile = path.join(serverRoot, '.env');
@@ -32,11 +35,16 @@ export const config = {
     .split(',')
     .map((entry) => entry.trim())
     .filter(Boolean),
-  sessionTtlMinutes: readInt('SESSION_TTL_MINUTES', 60),
+  sessionIdleMinutes: readInt('SESSION_IDLE_MINUTES', 30),
+  sessionAbsoluteMinutes: readInt('SESSION_ABSOLUTE_MINUTES', 480),
+  sessionTtlMinutes: readInt('SESSION_TTL_MINUTES', 60), // deprecated (CHG-03)
   cookieSecure: readBool('COOKIE_SECURE', false),
   databaseUrl: process.env.DATABASE_URL,
   databaseUrlTest: process.env.DATABASE_URL_TEST,
   seedPassword: process.env.SEED_PASSWORD || process.env.DEMO_USER_PASSWORD,
 };
+
+// Validate session policy configuration at startup
+validateSessionConfig(config);
 
 export const serverRootDir = serverRoot;

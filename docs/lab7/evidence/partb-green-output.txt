@@ -1,0 +1,228 @@
+Command exited with code 0.
+
+Command output:
+
+> feedbackloop-server@0.1.0 test:api
+> vitest run --config vitest.api.config.js
+
+
+ RUN  v5.1.0 C:/Users/lenovo/Documents/cpe334-group-project/server
+
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "feedbackloop_test", schema "public" at "localhost:5433"
+
+4 migrations found in prisma/migrations
+
+Applying migration `20261129000004_005_sessions_last_activity_at`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261129000004_005_sessions_last_activity_at/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+stderr | tests/api/f01-api.test.js
+◇ injected env (13) from .env
+
+stderr | tests/api/f01-api.test.js
+◇ injected env (0) from .env
+
+ ✓ tests/api/f01-api.test.js (24 tests) 4898ms
+   ✓ TC-F01-01: valid login (1)
+     ✓ TC-F01-01: seeded owner1 login returns 200, user body, Set-Cookie and a session row 311ms
+   ✓ TC-F01-09: password storage (1)
+     ✓ TC-F01-09: stored password_hash differs from plaintext and verifies with bcrypt 661ms
+   ✓ TC-F01-10: role guard (1)
+     ✓ TC-F01-10: respondent session gets 403 and owner session gets 200 on an owner-only probe route 310ms
+   ✓ TC-F01-11: migrate and seed idempotency (1)
+     ✓ TC-F01-11: seed on an empty DB twice leaves exactly 2 owners and 2 respondents 303ms
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "feedbackloop_test", schema "public" at "localhost:5433"
+
+4 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+stderr | tests/integration/system.test.js
+◇ injected env (13) from .env
+
+stderr | tests/integration/system.test.js
+◇ injected env (0) from .env
+
+stderr | tests/integration/system.test.js > TC-INT-06: Fault Injection – error masking in 500 responses > injected fault → 500 INTERNAL_ERROR, body has no stack/SQL/path
+Error: Injected disk I/O fault – SELECT surveys FROM pg_catalog.tables
+    at Proxy.<anonymous> (C:/Users/lenovo/Documents/cpe334-group-project/server/tests/integration/system.test.js:575:13)
+    at Proxy.Mock (file:///C:/Users/lenovo/Documents/cpe334-group-project/server/node_modules/vitest/dist/chunks/spy.DDMXghXv.js:353:40)
+    at listSurveysByOwner (C:/Users/lenovo/Documents/cpe334-group-project/server/src/persistence/surveys.js:63:24)
+    at C:/Users/lenovo/Documents/cpe334-group-project/server/src/api/routes/ownerSurveys.js:24:27
+    at C:/Users/lenovo/Documents/cpe334-group-project/server/src/api/errors.js:18:21
+    at Layer.handleRequest (C:\Users\lenovo\Documents\cpe334-group-project\server\node_modules\router\lib\layer.js:152:17)
+    at next (C:\Users\lenovo\Documents\cpe334-group-project\server\node_modules\router\lib\route.js:157:13)
+    at Route.dispatch (C:\Users\lenovo\Documents\cpe334-group-project\server\node_modules\router\lib\route.js:117:3)
+    at handle (C:\Users\lenovo\Documents\cpe334-group-project\server\node_modules\router\index.js:435:11)
+    at Layer.handleRequest (C:\Users\lenovo\Documents\cpe334-group-project\server\node_modules\router\lib\layer.js:152:17)
+
+ ✓ tests/integration/system.test.js (21 tests) 8964ms
+   ✓ TC-INT-01: Permission Matrix – every endpoint × 4 actor types (14)
+     ✓ GET /api/health – all actors get 200 537ms
+     ✓ POST /api/auth/login – all actors get 200 on valid credentials (no role guard) 472ms
+     ✓ POST /api/auth/logout – anonymous 401, authenticated 204 412ms
+     ✓ GET /api/auth/me – anonymous 401, authenticated 200 404ms
+     ✓ GET /api/owner/surveys – anonymous 401, respondent 403, owner 200 395ms
+     ✓ POST /api/owner/surveys – anonymous 401, respondent 403, owner 201 407ms
+     ✓ GET /api/owner/surveys/:id – anonymous 401, respondent 403, owner-own 200, owner-other 403 449ms
+     ✓ POST /api/owner/surveys/:id/publish – anonymous 401, respondent 403, owner-other 403, owner-own 200 452ms
+     ✓ GET /api/owner/surveys/:id/summary – anonymous 401, respondent 403, owner-other 403, owner-own 200 433ms
+     ✓ GET /api/surveys – anonymous 401, respondent 200, owner 403 523ms
+     ✓ GET /api/surveys/:id – anonymous 401, respondent 200, owner 403 502ms
+     ✓ POST /api/surveys/:id/responses – anonymous 401, owner 403, respondent 201 565ms
+     ✓ GET /api/responses/:id – anonymous 401, owner 403, other-respondent 403, own-respondent 200 652ms
+     ✓ all denied responses carry no private data fields 450ms
+   ✓ TC-INT-02: Full Data Journey – create → publish → answer → summary (1)
+     ✓ owner creates survey → publishes → respondent answers → reads response → owner reads summary with count=1 383ms
+   ✓ TC-INT-04: Session Expiry & Logout Guard (2)
+     ✓ after logout, every protected endpoint returns 401 348ms
+     ✓ expired session (expiresAt in the past) returns 401 on every protected endpoint 309ms
+   ✓ TC-INT-05: Cross-Respondent Concurrency – parallel submissions from 2 respondents (1)
+     ✓ respondent1 and respondent2 each submit 3 times in parallel → exactly 1 per respondent (2 rows total) 419ms
+   ✓ TC-INT-07: Privacy in Summary – no identifiers in summary JSON (1)
+     ✓ respondent1 and respondent2 submit different answers → owner summary has correct counts but no identifiers 428ms
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "feedbackloop_test", schema "public" at "localhost:5433"
+
+4 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+stderr | tests/api/f04-api.test.js
+◇ injected env (13) from .env
+
+stderr | tests/api/f04-api.test.js
+◇ injected env (0) from .env
+
+stderr | tests/api/f04-api.test.js > F-04 Response Submission and Duplicate Prevention API Tests > TC-F04-15: fault injected on 2nd answer insert -> safe error; zero response rows
+Error: Database disk fault on second answer insert
+    at Proxy.tx.answer.create (C:/Users/lenovo/Documents/cpe334-group-project/server/tests/api/f04-api.test.js:439:19)
+    at C:/Users/lenovo/Documents/cpe334-group-project/server/src/persistence/responses.js:29:25
+    at async Proxy._transactionWithCallback (C:\Users\lenovo\Documents\cpe334-group-project\server\node_modules\@prisma\client\runtime\library.js:130:8120)
+
+ ✓ tests/api/f04-api.test.js (13 tests) 3577ms
+   ✓ F-04 Response Submission and Duplicate Prevention API Tests (13)
+     ✓ TC-F04-01: respondent1 submits valid response to published survey -> 201; 1 response + N answers; respondent_id = respondent1 348ms
+     ✓ TC-F04-12: response of respondent1; session respondent2 -> GET by id -> 403; body lacks answers 386ms
+     ✓ TC-F04-13: owner1 session -> GET respondent1 response -> 403 310ms
+     ✓ TC-F04-17: respondent1 answered S-PUB -> GET /api/surveys -> item has myResponseId not null; other surveys null 317ms
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "feedbackloop_test", schema "public" at "localhost:5433"
+
+4 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+stderr | tests/api/f05-api.test.js
+◇ injected env (13) from .env
+
+stderr | tests/api/f05-api.test.js
+◇ injected env (0) from .env
+
+ ✓ tests/api/f05-api.test.js (7 tests) 3486ms
+   ✓ F-05 Owner Aggregate Summary API Tests (7)
+     ✓ TC-F05-02: 3-response fixture stored via the real tables -> GET summary as owner -> 200 with the TC-F05-01 values 715ms
+     ✓ TC-F05-06: owner2 on owner1 survey -> 403; respondent -> 403; no session -> 401; denied bodies contain no summary data 314ms
+     ✓ TC-F05-07: summary of a survey with 2 responses -> recursive JSON keys contain no respondent identifiers or answer data 419ms
+     ✓ TC-F05-08: respondent2 submits through POST /api/surveys/{id}/responses -> summary count n+1 and distributions reflect the new answers 633ms
+     ✓ TC-F05-11: summary carries generatedAt (ISO-8601) and is served with Cache-Control: no-store 746ms
+     ✓ TC-F05-12: 300-vote fixture -> percents sum to exactly 100.0 with bounded grouped queries (no per-row reads) 392ms
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "feedbackloop_test", schema "public" at "localhost:5433"
+
+4 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+stderr | tests/api/f02-api.test.js
+◇ injected env (13) from .env
+
+stderr | tests/api/f02-api.test.js
+◇ injected env (0) from .env
+
+stderr | tests/api/f02-api.test.js > F-02 Survey Creation API Tests > TC-F02-12: transaction rollback on error leaves zero orphaned rows
+Error: Database disk fault on second question insert
+    at Proxy.tx.question.create (C:/Users/lenovo/Documents/cpe334-group-project/server/tests/api/f02-api.test.js:241:19)
+    at C:/Users/lenovo/Documents/cpe334-group-project/server/src/persistence/surveys.js:23:42
+    at async Proxy._transactionWithCallback (C:\Users\lenovo\Documents\cpe334-group-project\server\node_modules\@prisma\client\runtime\library.js:130:8120)
+
+ ✓ tests/api/f02-api.test.js (9 tests) 3073ms
+   ✓ F-02 Survey Creation API Tests (9)
+     ✓ TC-F02-01: owner posts a valid survey -> 201 draft, owner_id = session user, rows persisted 399ms
+     ✓ TC-F02-03 (API part): rejects invalid title and does not store survey rows 302ms
+     ✓ TC-F02-08: GET /api/owner/surveys lists only the surveys belonging to current owner 305ms
+     ✓ TC-F02-09: owner1 requesting owner2 survey returns 403 Forbidden with no survey fields 343ms
+     ✓ TC-F02-10: respondent calling owner survey endpoints returns 403, unauthenticated returns 401 387ms
+     ✓ TC-F02-11: ignores client-supplied ownerId and status (always creates draft for session user) 358ms
+     ✓ TC-F02-12: transaction rollback on error leaves zero orphaned rows 362ms
+     ✓ TC-F02-15: non-numeric or alphanumeric ID like 12abc returns 404 NOT_FOUND 339ms
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "feedbackloop_test", schema "public" at "localhost:5433"
+
+4 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+stderr | tests/api/f03-api.test.js
+◇ injected env (13) from .env
+
+stderr | tests/api/f03-api.test.js
+◇ injected env (0) from .env
+
+ ✓ tests/api/f03-api.test.js (7 tests) 2748ms
+   ✓ F-03 Survey Publication API Tests (7)
+     ✓ TC-F03-01: owner publishes own draft -> 200, status published, published_at set and persisted 530ms
+     ✓ TC-F03-02: publishing an already published survey -> 409 INVALID_STATE_TRANSITION, published_at unchanged 407ms
+     ✓ TC-F03-03: publishing a closed survey -> 409, status still closed 362ms
+     ✓ TC-F03-05: owner1 publishing owner2 draft -> 403, status still draft 351ms
+     ✓ TC-F03-06: respondent publish -> 403, no session -> 401 349ms
+     ✓ TC-F03-07: respondent GET /api/surveys returns only published surveys 361ms
+     ✓ TC-F03-08: respondent GET detail of a draft -> 404 with no survey fields 382ms
+stderr | tests/api/l502-cloud-ready.test.js
+◇ injected env (10) from .env
+
+stderr | tests/api/l502-cloud-ready.test.js > L5-02: production serving, trust proxy, version in health > development behaviour is unchanged: non-API route returns the JSON 404 envelope
+◇ injected env (0) from .env
+
+ ✓ tests/api/l502-cloud-ready.test.js (6 tests) 126ms
+stderr | tests/api/ready.test.js
+◇ injected env (13) from .env
+
+ ✓ tests/api/ready.test.js (2 tests) 87ms
+
+ Test Files  8 passed (8)
+      Tests  89 passed (89)
+   Start at  23:09:05
+   Duration  37.92s (tests 74%, import 25%, transform 1%)
+
