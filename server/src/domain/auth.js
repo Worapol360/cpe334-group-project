@@ -34,3 +34,47 @@ export function validateLoginInput(body) {
     password: typeof source.password === 'string' ? source.password : undefined,
   };
 }
+
+export function validateSessionConfig({ sessionIdleMinutes, sessionAbsoluteMinutes }) {
+  if (typeof sessionIdleMinutes !== 'number' || Number.isNaN(sessionIdleMinutes) || sessionIdleMinutes <= 0) {
+    throw new Error(`SESSION_IDLE_MINUTES must be a positive integer, got "${sessionIdleMinutes}"`);
+  }
+  if (typeof sessionAbsoluteMinutes !== 'number' || Number.isNaN(sessionAbsoluteMinutes) || sessionAbsoluteMinutes <= 0) {
+    throw new Error(`SESSION_ABSOLUTE_MINUTES must be a positive integer, got "${sessionAbsoluteMinutes}"`);
+  }
+  if (sessionIdleMinutes > sessionAbsoluteMinutes) {
+    throw new Error(
+      `SESSION_IDLE_MINUTES (${sessionIdleMinutes}) cannot be greater than SESSION_ABSOLUTE_MINUTES (${sessionAbsoluteMinutes})`,
+    );
+  }
+}
+
+export function isSessionExpired(
+  session,
+  { now = new Date(), idleMinutes = 30, absoluteMinutes = 480 } = {},
+) {
+  if (!session) return true;
+  if (session.revokedAt !== null && session.revokedAt !== undefined) return true;
+
+  const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
+  const createdMs =
+    session.createdAt instanceof Date ? session.createdAt.getTime() : new Date(session.createdAt).getTime();
+  const lastActivityMs =
+    session.lastActivityAt instanceof Date
+      ? session.lastActivityAt.getTime()
+      : session.lastActivityAt
+        ? new Date(session.lastActivityAt).getTime()
+        : createdMs;
+
+  // Idle timeout check: expired when now - last_activity_at >= idleMinutes * 60_000
+  if (nowMs - lastActivityMs >= idleMinutes * 60_000) {
+    return true;
+  }
+
+  // Absolute timeout check: expired when now - created_at >= absoluteMinutes * 60_000
+  if (nowMs - createdMs >= absoluteMinutes * 60_000) {
+    return true;
+  }
+
+  return false;
+}
