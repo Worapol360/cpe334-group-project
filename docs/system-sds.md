@@ -1,6 +1,6 @@
 # System-Level Software Design Specification (SDS)
 
-Version v0.2 – 2026-11-11. Stack recorded in §2 (Q-01 resolved); everything else unchanged.
+Version v0.4 – 2026-12-09. Stack recorded in §2 (Q-01 resolved); Lab 7 / CHG-03 session policy in §4, §8, §9; Sprint 2 (F-06..F-11) additions in §3.2, §4.2, §6.1, §7, §8.
 
 ## 1. Overview
 
@@ -53,6 +53,24 @@ flowchart LR
 | BR-06 response validity | validator | 422 | `CHECK` on answer shape, FK, `UNIQUE(response_id, question_id)` |
 | BR-07/08 visibility, roles | – | role guard + ownership check | FK ownership columns |
 | BR-09 identified mode | – | – | `CHECK (mode = 'identified')`, `respondent_id NOT NULL` |
+| BR-10 eligibility (Sprint 2, F-09) | eligibility predicate | list/detail/submit filter → 404 | `eligibility_mode` CHECK, `UNIQUE(survey_id, respondent_id)` |
+| BR-11 close (Sprint 2, F-08) | transition table | 409 / conditional update | `UPDATE … WHERE status='published'` |
+
+### 3.2 Sprint 2 module responsibilities (F-06..F-11, contracts in `sprints/sprint-2/`)
+
+| Layer | Module (proposed) | Responsibility |
+|---|---|---|
+| Domain | `domain/draft.js` (new) | Edit/delete/duplicate rules: draft-only guard (BR-04), definition re-validation (BR-05), copy semantics (no responses) |
+| Domain | `domain/survey.js` (extend) | Validation for `free_text` and `multi_select` definitions (D-05/D-06) |
+| Domain | `domain/response.js` (extend) | Answer validation for free-text (trim, ≤ 1000) and multi-select (bounds, unique/known options) |
+| Domain | `domain/publication.js` (extend) | Close transition `published → closed` alongside publish |
+| Domain | `domain/eligibility.js` (new) | Eligibility modes, id-list validation (role/size/uniqueness), membership predicate |
+| Domain | `domain/summary.js` (extend) | multi_select count/percent (need not sum to 100) and free_text `answerCount` (D-08) |
+| API | `routes/ownerSurveys.js` (extend) | PUT/DELETE/duplicate, close, eligibility GET/PUT, raw-response viewer |
+| API | `routes/surveys.js` (extend) | Eligibility filtering on list/detail/submit (status re-check inside the submit transaction, D-12) |
+| API | `routes/responses.js` (extend) | `GET /api/responses` own-history list with paging |
+| Persistence | `persistence/surveys.js`, `eligibility.js` (new), `responses.js` (extend) | Conditional updates/guards, eligibility joins, paginated projections |
+| Tests | `tests/harness/db.js` (unchanged) | Same reset/seed; `resetAndSeed` clears new tables in FK order (add `survey_eligibilities`, `answer_options` deletes) |
 
 ## 4. Data model
 
@@ -95,6 +113,18 @@ Primary-key type (integer or UUID) is a stack decision. Rating scale is fixed 1�
 | `S-PUB` | owner1, published, same shape |
 | `S-CLOSED` | owner1, closed, same shape (BR-02 test, DEC-08) |
 | `S-OWNER2-DRAFT` | owner2, draft (ownership tests) |
+
+### 4.2 Sprint 2 data model changes (F-06..F-11)
+
+Additive, forward-only migrations (SDS §4.1), one per feature group:
+
+| Migration | Feature | Change |
+|---|---|---|
+| `006_question_types` | F-07 | `questions.type` CHECK extended to `('single_choice','rating','free_text','multi_select')`; `answers.text_value TEXT NULL` with a new `CHECK` requiring exactly one of `option_id` / `rating_value` / `text_value`; new join table `answer_options (answer_id, option_id)` with `UNIQUE(answer_id, option_id)` for multi-select selections (single_choice keeps `answers.option_id`) |
+| `007_surveys_closed_at` | F-08 | `surveys.closed_at TIMESTAMP(3) NULL`, set only by the close transition (`WHERE status='published'`) |
+| `008_survey_eligibility` | F-09, F-11 | `surveys.eligibility_mode VARCHAR NOT NULL DEFAULT 'all'` with `CHECK IN ('all','selected')`; join table `survey_eligibilities (survey_id, respondent_id)` with `UNIQUE(survey_id, respondent_id)` (rows only when `selected`); indexes `responses(respondent_id, submitted_at)` and `responses(survey_id, submitted_at)` (F-10/F-11 lists) |
+
+Unchanged: `users`, `sessions` (Lab 7 `last_activity_at` from migration `005_sessions_last_activity_at`), `mode` CHECK (`identified` only, DEC-07), `UNIQUE(survey_id, respondent_id)` on `responses`, `UNIQUE(response_id, question_id)` on `answers`. No table is dropped or rewritten; seed gains `eligibility_mode='all'` for all seed surveys.
 
 ## 5. UI design
 
@@ -150,6 +180,16 @@ Primary-key type (integer or UUID) is a stack decision. Rating scale is fixed 1�
 | `POST /api/surveys/{id}/responses` | F-04 | respondent |
 | `GET /api/responses/{id}` | F-04 | respondent (own) |
 | `GET /api/owner/surveys/{id}/summary` | F-05 | owner (own) |
+| `PUT /api/owner/surveys/{id}` | F-06 | owner (own, draft) |
+| `DELETE /api/owner/surveys/{id}` | F-06 | owner (own, draft) |
+| `POST /api/owner/surveys/{id}/duplicate` | F-06 | owner (own, draft) |
+| `POST /api/owner/surveys/{id}/close` | F-08 | owner (own, published) |
+| `GET /api/owner/surveys/{id}/eligibility` | F-09 | owner (own) |
+| `PUT /api/owner/surveys/{id}/eligibility` | F-09 | owner (own, draft) |
+| `GET /api/owner/surveys/{id}/responses` | F-10 | owner (own, published/closed, identified) |
+| `GET /api/responses` | F-11 | respondent (own) |
+
+Sprint 2 behaviour changes to existing endpoints: `POST /api/owner/surveys` and `PUT /api/owner/surveys/{id}` accept the `free_text`/`multi_select` question shapes (F-07); `POST /api/surveys/{id}/responses` accepts `text` / `optionIds` answers, filters by eligibility (F-09) and re-checks survey status inside its transaction (F-08/D-12); `GET /api/surveys` and `GET /api/surveys/{id}` filter by eligibility (ineligible → 404); `GET /api/owner/surveys/{id}/summary` returns multi_select counts/percents and free_text `answerCount` (F-07/D-08). Paging parameters on the two list endpoints: `page` (≥ 1, default 1), `limit` (1–100, default 20; `limit > 100` → 422; out-of-range page → empty list with `total`).
 
 ## 7. Role / permission matrix
 
@@ -165,6 +205,13 @@ Primary-key type (integer or UUID) is a stack decision. Rating scale is fixed 1�
 | Submit response | ✘ 401 | ✔ (published, once) | ✘ 403 | ✘ 403 |
 | View a response | ✘ 401 | ✔ own only (other's ✘ 403) | ✘ 403 (no raw data) | ✘ 403 |
 | View aggregate summary | ✘ 401 | ✘ 403 | ✔ | ✘ 403 |
+| Edit / delete / duplicate draft (F-06) | ✘ 401 | ✘ 403 | ✔ (draft only; else 409) | ✘ 404 |
+| Close survey (F-08) | ✘ 401 | ✘ 403 | ✔ (published only; else 409) | ✘ 404 |
+| View / set eligibility (F-09) | ✘ 401 | ✘ 403 | ✔ (set: draft only; else 409) | ✘ 404 |
+| View raw responses (F-10) | ✘ 401 | ✘ 403 | ✔ (published/closed, identified; else 409) | ✘ 404 |
+| List own responses (F-11) | ✘ 401 | ✔ (own rows only) | ✘ 403 | n/a |
+
+Sprint 2 note (F-09): for a survey with `eligibility_mode='selected'`, a respondent **not** in the eligibility list gets 404 (not 403) on `GET /api/surveys/{id}` and `POST /api/surveys/{id}/responses`, and the survey is absent from `GET /api/surveys` — indistinguishable from a non-existent survey (D-15).
 
 ## 8. Authentication design
 
@@ -177,6 +224,7 @@ Primary-key type (integer or UUID) is a stack decision. Rating scale is fixed 1�
 | Current user | Middleware loads session by hashed token; rejects missing, unknown, expired (idle >= SESSION_IDLE_MINUTES or age >= SESSION_ABSOLUTE_MINUTES) or revoked sessions with 401; on successful request updates `last_activity_at = now`; exposes `{id, displayName, role}` |
 | Logout | Sets `revoked_at`, clears cookie; subsequent use of the token → 401 |
 | Expiry | Two-part policy (CHG-03): sliding idle timeout (`SESSION_IDLE_MINUTES`, default 30 min) renewed on every authenticated request, and absolute maximum ceiling (`SESSION_ABSOLUTE_MINUTES`, default 480 min = 8 hours). `SESSION_TTL_MINUTES` is deprecated and ignored. Startup validates positive values and `idle <= absolute`. |
+| Sprint 2 endpoints (Lab 7 note) | Every F-06..F-11 route mounts `loadSession` → role guard → ownership/status checks in that order, exactly like the Sprint 1 routers, so all new endpoints inherit the CHG-03 two-part expiry, `last_activity_at` renewal and the 401 `UNAUTHENTICATED` envelope; no new endpoint bypasses session middleware, and the client's mid-session 401 handling is unchanged (CHG-03 §11 gap). |
 | CSRF | SameSite=Lax cookie + JSON-only state-changing endpoints (documented limitation: no CSRF token in Sprint 1) |
 | Known limitation | No login rate limiting in Sprint 1 |
 
@@ -240,3 +288,4 @@ TDD for BR-01, BR-02, BR-03, BR-06 and the authorization rules: commit failing t
 | v0.1 | 2026-11-10 | `<A>`, `<B>` | Initial baseline |
 | v0.2 | 2026-11-11 | `<A>`, `<B>` | Added POSTGRES_* and DATABASE_URL_TEST to §9; documented local DB and test database setup (F-01, Issue #02) |
 | v0.3 | 2026-11-28 | Worapol360, aranedlek | CHG-03 session policy: added `last_activity_at` to `sessions` table in §4; updated §8 authentication design with sliding idle timeout (30 min) and absolute max (8 h); updated §9 configuration with `SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_MINUTES`, and marked `SESSION_TTL_MINUTES` deprecated |
+| v0.4 | 2026-12-09 | Worapol360, aranedlek | Sprint 2 contracts (issue #74): added §3.2 module responsibilities and §4.2 data model changes; extended §6.1 endpoint catalogue and behaviour notes; extended §7 role matrix with F-06..F-11 operations and the F-09 404 rule; added the Lab 7 session-middleware note in §8 |
