@@ -48,7 +48,7 @@ Success `200`:
 
 ### POST /api/owner/surveys/{id}/duplicate
 
-Success `201` (new draft copy, no responses; title becomes `"<original> (copy)"` — TO CONFIRM: copy-title rule):
+Success `201` (new draft copy, no responses; title becomes `<original title> (copy)`, truncated/validated against the 200-char title limit — confirmed D-02):
 
 ```json
 { "survey": { "id": 34, "title": "Course CPE334 feedback (copy)", "status": "draft",

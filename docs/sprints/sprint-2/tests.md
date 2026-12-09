@@ -245,7 +245,7 @@ Unchanged from Sprint 1 (`../sprint-1/tests.md` §4): run the full suite on the 
 
 ## 8. Known limitations (Sprint 2 initial)
 
-Eligibility cap of 200 ids (D-13, TO CONFIRM); no eligibility import/CSV; raw viewer has no filtering/sorting beyond newest-first paging (F-14 territory); no CSV export (F-13); free_text answers are not analysed (F-14); client 401 mid-session redirect gap from Lab 7 remains open (CHG-03 §11).
+Eligibility cap of 200 ids (D-13, confirmed); no eligibility import/CSV; raw viewer has no filtering/sorting beyond newest-first paging (F-14 territory); no CSV export (F-13); free_text answers are not analysed (F-14); client 401 mid-session redirect gap from Lab 7 remains open (CHG-03 §11).
 
 ## 9. Revision history
 

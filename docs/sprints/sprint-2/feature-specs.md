@@ -18,7 +18,7 @@ Feature design, decisions, data changes, acceptance criteria (AC), Definition of
 | ID | Decision | Reason (one line) |
 |---|---|---|
 | D-01 | Edit, delete and duplicate are allowed only while the survey is `draft`; any other status → 409 `INVALID_STATE_TRANSITION`. | BR-04: question structure is modifiable only in `draft`. |
-| D-02 | Duplicate copies survey + questions + options into a **new `draft`** with **no responses**; the original is untouched. | Responses belong to the original survey; BR-01 uniqueness is per `(survey, respondent)`. |
+| D-02 | Duplicate copies survey + questions + options into a **new `draft`** with **no responses**; the new title is `<original title> (copy)` (truncated/validated against the 200-char title limit, BR-05); the original is untouched. | Responses belong to the original survey; BR-01 uniqueness is per `(survey, respondent)`. |
 | D-03 | On the new F-06 endpoints: other Owner → **404**, Respondent → 403, anonymous → 401. Existing Sprint 1 owner GET stays 403 (TC-F02-09). | Hides the existence of other owners' drafts from non-owners without changing tested Sprint 1 behaviour. |
 | D-04 | Edit **replaces the whole question set atomically** (single transaction) and re-applies BR-05 to the new set before writing. | Avoids partial/positional structures; keeps `UNIQUE(survey_id, position)` simple. |
 | D-05 | `free_text` answer: required, trimmed, non-empty, ≤ 1000 chars. | Matches free-text survey practice and bounds F-10 payload size. |
@@ -29,7 +29,7 @@ Feature design, decisions, data changes, acceptance criteria (AC), Definition of
 | D-10 | Close = owning Owner only, `published → closed` via **conditional update** (`WHERE status='published'`) that sets `closed_at`. | Atomic transition: a concurrent second close loses the race and gets 409. |
 | D-11 | Close: draft or already-closed → 409 `INVALID_STATE_TRANSITION`; other Owner → 404; Respondent → 403; anonymous → 401. | Same visibility/role rationale as D-03, consistent with DEC-05 status policy. |
 | D-12 | Closed surveys reject new submissions with **no row written** (409 `SURVEY_NOT_OPEN`), keep existing responses, and still allow the summary; the submit path checks status **inside its transaction**. | Closes the check-then-insert race between close and submit (BR-02, BR-11). |
-| D-13 | Eligibility = `all respondents` (default) or `selected respondents` with a list of respondent user IDs, **max 200 IDs** (TO CONFIRM: exact cap). | A-02 assumes small surveys; a plain list is simple to validate and test. |
+| D-13 | Eligibility = `all respondents` (default) or `selected respondents` with a list of respondent user IDs, **max 200 IDs** (confirmed; 201+ IDs → 422 `VALIDATION_ERROR`). | A-02 assumes small surveys; a plain list is simple to validate and test. |
 | D-14 | Eligibility is editable only while `draft`; any change attempt after publish → 409 `INVALID_STATE_TRANSITION`. | Eligibility is part of the survey definition, so BR-04 applies. |
 | D-15 | An ineligible respondent does not see the survey in `GET /api/surveys` and gets **404** on detail and on submit (nothing stored). | No existence leak, consistent with F-03's draft/closed → 404 rule. |
 | D-16 | Eligibility IDs that are unknown or not role `respondent` → 422 `VALIDATION_ERROR` with `fields[]`. | BR-05-style field validation; owners can never be respondents (BR-08). |
@@ -50,7 +50,7 @@ Feature design, decisions, data changes, acceptance criteria (AC), Definition of
 | Item | Value |
 |---|---|
 | Feature | F-06 |
-| Issue / branch | TO CONFIRM (Sprint 2 feature issue) |
+| Issue / branch | S2-02 (#75) → `feat/issue-75-f06-f07` |
 | Owner → reviewer | Student B → Student A |
 | Linked requirements | FR-12, BR-04 (+ BR-05 re-check on edit, BR-08 ownership, NFR-03, NFR-05, NFR-09) |
 | Depends on | F-02 (create), F-03 (publish guard) |
@@ -72,7 +72,7 @@ Feature design, decisions, data changes, acceptance criteria (AC), Definition of
 
 **Main flow (delete).** Owner confirms → `DELETE /api/owner/surveys/{id}` → conditional delete of the draft and its questions/options (cascade) → 204; list refreshes.
 
-**Main flow (duplicate).** Owner activates Duplicate → `POST /api/owner/surveys/{id}/duplicate` → 201 with a new `draft` copy (`title` suffixed `" (copy)"` — TO CONFIRM: copy-title rule), questions/options copied in order with fresh IDs, `published_at = null`, no responses, eligibility reset to `all` (D-13).
+**Main flow (duplicate).** Owner activates Duplicate → `POST /api/owner/surveys/{id}/duplicate` → 201 with a new `draft` copy (title becomes `<original title> (copy)`, truncated/validated against the 200-char title limit — confirmed D-02), questions/options copied in order with fresh IDs, `published_at = null`, no responses, eligibility reset to `all` (D-13).
 
 **Alternate flows.**
 * Publish/delete race: both run the status guard inside the transaction; the loser gets 409 and no change (D-01).
@@ -148,7 +148,7 @@ Create/list/detail (AC-F02-01..10, TC-F02-01..15), publish (AC-F03-01..09, TC-F0
 | Item | Value |
 |---|---|
 | Feature | F-07 |
-| Issue / branch | TO CONFIRM (Sprint 2 feature issue) |
+| Issue / branch | S2-02 (#75) → `feat/issue-75-f06-f07` |
 | Owner → reviewer | Student B → Student A |
 | Linked requirements | FR-14, BR-05 (extended), BR-06 (extended), BR-02, NFR-03, NFR-09 |
 | Depends on | F-02 (definition), F-04 (submission), F-05 (summary) |
@@ -252,7 +252,7 @@ single_choice/rating validation (TC-F02-03..07, TC-F04-06..10), summary percent 
 | Item | Value |
 |---|---|
 | Feature | F-08 |
-| Issue / branch | TO CONFIRM (Sprint 2 feature issue) |
+| Issue / branch | S2-03 (#76) → `feat/issue-76-f08-f09` |
 | Owner → reviewer | Student A → Student B |
 | Linked requirements | FR-13, BR-11, BR-02, BR-03 (transition discipline), NFR-03, NFR-09 |
 | Depends on | F-03 (publish) |
@@ -343,7 +343,7 @@ Publish transitions (TC-F03-01..05), draft/closed invisibility to respondents (T
 | Item | Value |
 |---|---|
 | Feature | F-09 |
-| Issue / branch | TO CONFIRM (Sprint 2 feature issue) |
+| Issue / branch | S2-03 (#76) → `feat/issue-76-f08-f09` |
 | Owner → reviewer | Student A → Student B |
 | Linked requirements | FR-15, BR-10 (replaced), BR-04 (draft-only edits), BR-08, NFR-03, NFR-09 |
 | Depends on | F-04 (submission), F-08 (close), F-02/F-06 (draft definition) |
@@ -442,7 +442,7 @@ Default-all visibility (TC-F03-07, TC-F04-01), publish flow (TC-F03-01..06), dup
 | Item | Value |
 |---|---|
 | Feature | F-10 |
-| Issue / branch | TO CONFIRM (Sprint 2 feature issue) |
+| Issue / branch | S2-04 (#77) → `feat/issue-77-f10-f11` |
 | Owner → reviewer | Student A → Student B |
 | Linked requirements | FR-16, BR-07 (revised), BR-09, NFR-03, NFR-07, NFR-09 |
 | Depends on | F-04 (responses), F-05 (summary consistency), F-07 (free_text display) |
@@ -534,7 +534,7 @@ Owner summary privacy (TC-F05-07, TC-INT-07 — summary still has no raw rows), 
 | Item | Value |
 |---|---|
 | Feature | F-11 |
-| Issue / branch | TO CONFIRM (Sprint 2 feature issue) |
+| Issue / branch | S2-04 (#77) → `feat/issue-77-f10-f11` |
 | Owner → reviewer | Student B → Student A |
 | Linked requirements | FR-17, BR-07 (respondent part), BR-08, NFR-03, NFR-09 |
 | Depends on | F-04 (responses) |

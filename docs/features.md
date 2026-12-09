@@ -37,7 +37,7 @@ Version v0.2 – 2026-12-09 (Sprint 2 contracts for F-06..F-11, issue #74; basel
 | F-14 | Advanced analysis and filtering | FR-20, NFR-11 | F-05, F-07 | 3 | Not started | – |
 | F-15 | Hardening: usability, regression, error handling | NFR-07, NFR-09, NFR-11 | all | 3 | Not started | – |
 
-Sprint 2 contracts live in `sprints/sprint-2/feature-specs.md`, `api-spec.md`, `ui-spec.md`, `tests.md` (59 AC, 76 planned tests; decisions D-01..D-25 in `feature-specs.md`).
+Sprint 2 contracts live in `sprints/sprint-2/feature-specs.md`, `api-spec.md`, `ui-spec.md`, `tests.md` (59 AC, 76 planned tests; decisions D-01..D-25 in `feature-specs.md`). Sprint 2 work is tracked by issues: #74 contracts (`docs/issue-74-sprint2-contracts`), #75 F-06/F-07 (`feat/issue-75-f06-f07`), #76 F-08/F-09 (`feat/issue-76-f08-f09`), #77 F-10/F-11 (`feat/issue-77-f10-f11`), #78 system tests (`test/issue-78-sprint2-system`), #79 release (`chore/issue-79-sprint2-release`) — see `sprints/plan.md` §3.
 
 ## 4. Feature sizing rationale (Sprint 1)
 
