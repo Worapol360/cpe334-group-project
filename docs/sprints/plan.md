@@ -1,6 +1,6 @@
 # Three-Sprint Plan
 
-Version v0.1 – 2026-11-10.
+Version v0.2 – 2026-12-09 (Sprint 2 section added, issue #74; baseline v0.1 – 2026-11-10).
 
 ## 1. Sprint overview
 
@@ -27,7 +27,44 @@ Version v0.1 – 2026-11-10.
 
 **Feasibility:** 5 features, ~51 AC, 66 feature tests plus 13 system tests. Work is parallel after F-01 (F-02/F-03 and F-04 tests/specs can start together using seed surveys).
 
-## 3. Issue and branch map (Sprint 1)
+## 3. Sprint 2 scope, owners and order (F-06 … F-11)
+
+**Contracts:** all four Sprint 2 contract documents (`sprints/sprint-2/feature-specs.md`, `api-spec.md`, `ui-spec.md`, `tests.md`) plus the system-doc updates (srs, features, system-sds, traceability, this plan) are committed on `docs/issue-74-sprint2-contracts` **before any Sprint 2 implementation branch starts** (same rule as §6 below).
+
+**Included:** draft management edit/delete/duplicate (F-06); `free_text` and `multi_select` question types with summary extension (F-07); close survey with `closed_at` and race-safe transition (F-08); respondent eligibility control replacing BR-10 (F-09); raw-response viewer under the revised BR-07 policy with pagination (F-10); respondent response history with pagination (F-11); Sprint 2 STS, system tests (TC-INT-08/09, TC-E2E-06/07, TC-MAN-03) and the consistency check.
+
+**Excluded from Sprint 2:** anonymous mode, CSV export, advanced analysis, hardening (F-12..F-15, Sprint 3); eligibility import/CSV; raw-viewer filtering/sorting beyond newest-first paging; client mid-session 401 redirect fix (Lab 7 known gap, CHG-03 §11).
+
+**Owners and reviewers (no permanent roles; author never approves own PR):**
+
+| Feature | Owner (contract + code + tests) | Reviewer |
+|---|---|---|
+| F-06 Draft management | Student B (aranedlek) | Student A (Worapol360) |
+| F-07 Additional question types | Student B (aranedlek) | Student A (Worapol360) |
+| F-08 Close survey | Student A (Worapol360) | Student B (aranedlek) |
+| F-09 Eligibility control | Student A (Worapol360) | Student B (aranedlek) |
+| F-10 Raw-response viewer | Student A (Worapol360) | Student B (aranedlek) |
+| F-11 Response history | Student B (aranedlek) | Student A (Worapol360) |
+
+**Order and dependencies:**
+
+```
+#74 contracts (this section)
+   ├─► F-06 (B) ─┐
+   ├─► F-07 (B) ─┼─► Sprint 2 integration branch ─► TC-INT-08/09 ─► Deliverable 2
+   ├─► F-08 (A) ─► F-09 (A) ─┘
+   ├─► F-10 (A)   (after F-04, F-05)
+   └─► F-11 (B)   (after F-04; parallel)
+```
+
+* F-08 before F-09 (eligibility locks with the same draft/publish discipline; close interacts with submit).
+* F-06 and F-07 (Student B) run in parallel with F-08 (Student A); F-11 (Student B) can start any time after Sprint 1 (depends only on F-04); F-10 (Student A) after F-04/F-05 contracts are fixed.
+* Shared integrations (F-07 summary touches F-05 code; F-09 touches F-04 submit path) are merged through the Sprint 2 integration branch; TC-INT-08/09 run there.
+* Deliverable 2 checkpoint per §1 (29 Nov) — **TO CONFIRM: revised Sprint 2 due date** (contracts dated 2026-12-09).
+
+**Contract-before-code rule (unchanged from §6):** contracts committed first; then per feature failing tests (`test:`), implementation (`feat:`), docs/evidence — contract changes after the fact are new revision rows, never silent edits (CHG rows in `traceability.md`).
+
+## 4. Issue and branch map (Sprint 1)
 
 Branch flow: `main` (release) ← `sprint1-staging` (integration, from `main`) ← feature branches (from `sprint1-staging`). Feature PRs target `sprint1-staging`; when Sprint 1 is accepted, a release PR `sprint1-staging → main` is opened, reviewed, merged and tagged `v0.1.0-sprint1`.
 
@@ -51,7 +88,7 @@ DOC-01 ─► F-01 ─► F-02 ─► F-03 ─► F-04 ─► F-05 ─► TEST-0
                                    └─ F-04 tests can be written (failing) while F-03 is in review
 ```
 
-## 4. Work sharing (no permanent roles)
+## 5. Work sharing (no permanent roles)
 
 | Area | Student A | Student B |
 |---|---|---|
@@ -63,13 +100,13 @@ DOC-01 ─► F-01 ─► F-02 ─► F-03 ─► F-04 ─► F-05 ─► TEST-0
 
 Each owner writes the feature's contract and failing tests first; the reviewer reviews contract, tests and diff. Authors never approve their own PRs; each review records a specific check or finding.
 
-## 5. Spec-first history rule
+## 6. Spec-first history rule
 
 1. Commit all contracts, STS and DoD on `docs/issue-01-sprint1-specification` and merge into `sprint1-staging` before any implementation branch starts.
 2. In each feature branch: commit failing tests (`test: …`), then implementation (`feat: …`), then docs/evidence update. Keep commit IDs for Part F.
 3. Contract changes after this point are new revision rows, never silent edits.
 
-## 6. Risks
+## 7. Risks
 
 | Risk | Mitigation |
 |---|---|
@@ -77,8 +114,9 @@ Each owner writes the feature's contract and failing tests first; the reviewer r
 | Lab 5 due same day as Deliverable 1 | Finish TEST-01 early; Lab 5 starts from tagged release |
 | F-04 is the heaviest feature | Pair on its tests; B owns, A co-writes |
 
-## 7. Revision history
+## 8. Revision history
 
 | Version | Date | Author | Change |
 |---|---|---|---|
 | v0.1 | 2026-11-10 | `<A>`, `<B>` | Initial plan |
+| v0.2 | 2026-12-09 | Worapol360, aranedlek | Added §3 Sprint 2 scope, owners (A: F-08/F-09/F-10; B: F-06/F-07/F-11), order/dependencies and contract-before-code rule for issue #74; renumbered former §3–§7 to §4–§8 (content unchanged) |
