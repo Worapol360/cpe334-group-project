@@ -37,14 +37,8 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
-  const loginGuest = useCallback(async () => {
-    const data = await api('/api/auth/guest', { method: 'POST' });
-    setUser(data.user);
-    return data.user;
-  }, []);
-
   return (
-    <AuthContext.Provider value={{ user, loading, login, loginGuest, logout, refresh }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   );
