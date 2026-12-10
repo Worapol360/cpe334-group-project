@@ -1,5 +1,5 @@
 /**
- * Response domain validation according to BR-06 (Specification F-04).
+ * Response domain validation according to BR-06 (Specification F-04, F-07).
  *
  * Rules:
  * - survey must have questions.
@@ -12,7 +12,22 @@
  * - for rating question:
  *   - ratingValue must be an integer between 1 and 5.
  *   - optionId must be null/undefined.
+ * - for free_text question:
+ *   - text must be a non-empty string after trimming, at most 1000 characters.
+ * - for multi_select question:
+ *   - optionIds must be an array of distinct integers matching options of that question.
+ *   - the number of selections must respect minSelections/maxSelections
+ *     (defaults: 1 and the number of options).
  */
+
+const FREE_TEXT_MAX = 1000;
+const SELECTIONS_MIN = 1;
+
+function registerIfClean(fields, prefix, answersByQuestionId, qId, value) {
+  if (fields.length === 0 || !fields.some((f) => f.field.startsWith(prefix))) {
+    answersByQuestionId.set(qId, value);
+  }
+}
 
 export function validateResponse(survey, body) {
   const fields = [];
@@ -139,6 +154,119 @@ export function validateResponse(survey, body) {
           questionId: qId,
           optionId: null,
           ratingValue,
+        });
+      }
+    } else if (question.type === 'free_text') {
+      const { text } = ans;
+      let sanitizedText = null;
+
+      if (text === undefined || text === null || typeof text !== 'string') {
+        fields.push({
+          field: `${prefix}.text`,
+          message: `Free text answer is required for question ${qId}: "${question.text}"`,
+        });
+      } else {
+        const trimmedText = text.trim();
+        if (trimmedText.length === 0) {
+          fields.push({
+            field: `${prefix}.text`,
+            message: `Free text answer for question ${qId}: "${question.text}" must not be empty`,
+          });
+        } else if (trimmedText.length > FREE_TEXT_MAX) {
+          fields.push({
+            field: `${prefix}.text`,
+            message: `Free text answer for question ${qId}: "${question.text}" must be at most ${FREE_TEXT_MAX} characters`,
+          });
+        } else {
+          sanitizedText = trimmedText;
+        }
+      }
+
+      if (sanitizedText !== null) {
+        registerIfClean(fields, prefix, answersByQuestionId, qId, {
+          questionId: qId,
+          optionId: null,
+          ratingValue: null,
+          text: sanitizedText,
+        });
+      }
+    } else if (question.type === 'multi_select') {
+      const { optionIds } = ans;
+      const options = Array.isArray(question.options) ? question.options : [];
+      const min =
+        typeof question.minSelections === 'number' ? question.minSelections : SELECTIONS_MIN;
+      const max =
+        typeof question.maxSelections === 'number' ? question.maxSelections : options.length;
+      let sanitizedOptionIds = null;
+
+      if (!Array.isArray(optionIds)) {
+        fields.push({
+          field: `${prefix}.optionIds`,
+          message: `Selections are required for multi_select question ${qId}: "${question.text}"`,
+        });
+      } else {
+        const seen = new Set();
+        let hasDuplicate = false;
+        let hasUnknown = false;
+        const validIds = [];
+
+        for (const optionId of optionIds) {
+          if (typeof optionId !== 'number' || !Number.isInteger(optionId)) {
+            fields.push({
+              field: `${prefix}.optionIds`,
+              message: `Every selection for question ${qId} must be an integer option id`,
+            });
+            break;
+          }
+          if (seen.has(optionId)) {
+            hasDuplicate = true;
+          }
+          seen.add(optionId);
+          const belongs = options.some((o) => o.id === optionId);
+          if (!belongs) {
+            hasUnknown = true;
+          } else {
+            validIds.push(optionId);
+          }
+        }
+
+        if (hasDuplicate) {
+          fields.push({
+            field: `${prefix}.optionIds`,
+            message: `Duplicate selection for question ${qId}: "${question.text}"`,
+          });
+        }
+        if (hasUnknown) {
+          fields.push({
+            field: `${prefix}.optionIds`,
+            message: `Selection is not an option of question ${qId}: "${question.text}"`,
+          });
+        }
+
+        if (!hasDuplicate && !hasUnknown) {
+          if (validIds.length < min) {
+            fields.push({
+              field: `${prefix}.optionIds`,
+              message: `Question ${qId} requires at least ${min} selections`,
+            });
+          } else if (validIds.length > max) {
+            fields.push({
+              field: `${prefix}.optionIds`,
+              message: `Question ${qId} allows at most ${max} selections`,
+            });
+          } else {
+            sanitizedOptionIds = validIds;
+          }
+        }
+      }
+
+      if (sanitizedOptionIds !== null) {
+        registerIfClean(fields, prefix, answersByQuestionId, qId, {
+          questionId: qId,
+          optionId: sanitizedOptionIds[0],
+          ratingValue: null,
+          text: null,
+          optionIds: sanitizedOptionIds,
         });
       }
     }
