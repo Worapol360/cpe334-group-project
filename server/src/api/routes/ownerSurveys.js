@@ -3,8 +3,12 @@ import { prisma } from '../../persistence/prisma.js';
 import {
   createSurveyWithQuestions,
   listSurveysByOwner,
+  findSurveyScope,
   findSurveyById,
   publishSurveyIfDraft,
+  replaceSurveyDefinition,
+  duplicateSurveyAsDraft,
+  deleteSurveyIfDraft,
 } from '../../persistence/surveys.js';
 import { loadSummaryCounts } from '../../persistence/summaries.js';
 import { validateSurveyInput } from '../../domain/survey.js';
@@ -15,8 +19,56 @@ import { loadSession, requireRole } from '../middleware/session.js';
 
 export const ownerSurveysRouter = Router();
 
+/**
+ * F-06 concurrency witness: publish resolves the target row before the session
+ * lookup. If the row is gone by the time the handler runs, the witness tells a
+ * concurrent delete (loser -> 409) apart from a survey that never existed
+ * (-> 404), so the spec's error order stays intact.
+ */
+ownerSurveysRouter.use((req, res, next) => {
+  const match = req.method === 'POST' ? req.path.match(/^\/(\d+)\/publish$/) : null;
+  if (!match) {
+    next();
+    return;
+  }
+
+  findSurveyScope(prisma, parseInt(match[1], 10))
+    .then((scope) => {
+      req.surveyWitness = scope;
+      next();
+    })
+    .catch(next);
+});
+
 ownerSurveysRouter.use(loadSession);
 ownerSurveysRouter.use(requireRole('owner'));
+
+/**
+ * F-06 scope rule: an unknown id, a non-numeric id and another owner's survey
+ * are all a 404 so that F-06 endpoints never leak survey data.
+ */
+async function findOwnedSurvey(req, res) {
+  if (!/^\d+$/.test(req.params.id)) {
+    res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+    return null;
+  }
+
+  const survey = await findSurveyById(prisma, parseInt(req.params.id, 10));
+  if (!survey || survey.ownerId !== req.user.id) {
+    res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+    return null;
+  }
+
+  return survey;
+}
+
+function sendNotDraft(res) {
+  res
+    .status(409)
+    .json(
+      errorBody('INVALID_STATE_TRANSITION', 'Only draft surveys can be modified'),
+    );
+}
 
 ownerSurveysRouter.get(
   '/',
@@ -115,37 +167,192 @@ ownerSurveysRouter.post(
 
     const surveyId = parseInt(req.params.id, 10);
 
-    const survey = await findSurveyById(prisma, surveyId);
-    if (!survey) {
+    // Cheap scope probe first: unknown/foreign ids stay a 404/403, and it
+    // witnesses that the survey existed before any concurrent delete lands.
+    const scope = await findSurveyScope(prisma, surveyId);
+    if (!scope) {
+      if (req.surveyWitness && req.surveyWitness.ownerId === req.user.id) {
+        // Existed when the request started and is gone now: a concurrent
+        // delete won the race, so this publish is the loser.
+        res
+          .status(409)
+          .json(errorBody('INVALID_STATE_TRANSITION', 'Survey was modified concurrently'));
+        return;
+      }
       res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
       return;
     }
 
-    if (survey.ownerId !== req.user.id) {
+    if (scope.ownerId !== req.user.id) {
       res.status(403).json(errorBody('FORBIDDEN', 'You do not have permission to access this survey'));
       return;
     }
 
-    const result = publishSurvey(survey);
-    if (!result.ok) {
-      if (result.code === 'INVALID_STATE_TRANSITION') {
-        res.status(409).json(errorBody('INVALID_STATE_TRANSITION', result.message));
+    // Read, BR-05 validation and the draft-only write share one Repeatable
+    // Read transaction: the definition always comes from a single snapshot
+    // (never a half-deleted one) and a concurrent delete surfaces as a write
+    // conflict instead of a publish.
+    let outcome;
+    try {
+      outcome = await prisma.$transaction(
+        async (tx) => {
+          const survey = await findSurveyById(tx, surveyId);
+          if (!survey) return { kind: 'gone' };
+          const result = publishSurvey(survey);
+          if (!result.ok) {
+            return result.code === 'INVALID_STATE_TRANSITION'
+              ? { kind: 'not_draft', message: result.message }
+              : { kind: 'invalid', fields: result.fields };
+          }
+
+          const published = await publishSurveyIfDraft(tx, surveyId, result.publishedAt);
+          if (!published) {
+            return { kind: 'not_draft', message: 'Survey has already been published' };
+          }
+
+          return { kind: 'ok' };
+        },
+        { isolationLevel: 'RepeatableRead' },
+      );
+    } catch (error) {
+      // Repeatable Read refuses to overwrite a row a concurrent transaction
+      // changed after our snapshot (delete won the race).
+      if (error?.code === 'P2034') {
+        res
+          .status(409)
+          .json(errorBody('INVALID_STATE_TRANSITION', 'Survey has already been published'));
         return;
       }
-      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', result.fields));
+      throw error;
+    }
+
+    if (outcome.kind === 'gone') {
+      // The probe saw the survey and the snapshot no longer does: a
+      // concurrent delete won the race, so this publish loses.
+      res
+        .status(409)
+        .json(errorBody('INVALID_STATE_TRANSITION', 'Survey was modified concurrently'));
       return;
     }
 
-    const published = await publishSurveyIfDraft(prisma, surveyId, result.publishedAt);
-    if (!published) {
-      res
-        .status(409)
-        .json(errorBody('INVALID_STATE_TRANSITION', 'Survey has already been published'));
+    if (outcome.kind === 'not_draft') {
+      res.status(409).json(errorBody('INVALID_STATE_TRANSITION', outcome.message));
+      return;
+    }
+
+    if (outcome.kind === 'invalid') {
+      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', outcome.fields));
       return;
     }
 
     const updated = await findSurveyById(prisma, surveyId);
     res.status(200).json({ survey: updated });
+  }),
+);
+
+// F-06: replace the whole definition of a draft survey (BR-05 re-applied).
+ownerSurveysRouter.put(
+  '/:id',
+  asyncHandler(async (req, res) => {
+    const existing = await findOwnedSurvey(req, res);
+    if (!existing) return;
+
+    if (existing.status !== 'draft') {
+      sendNotDraft(res);
+      return;
+    }
+
+    const result = validateSurveyInput(req.body);
+    if (!result.valid) {
+      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', result.fields));
+      return;
+    }
+
+    const updated = await replaceSurveyDefinition(prisma, {
+      surveyId: existing.id,
+      ownerId: req.user.id,
+      title: result.title,
+      description: result.description,
+      questions: result.questions,
+    });
+
+    if (!updated) {
+      sendNotDraft(res);
+      return;
+    }
+
+    res.status(200).json({ survey: updated });
+  }),
+);
+
+// F-06: delete a draft survey (204, no body).
+ownerSurveysRouter.delete(
+  '/:id',
+  asyncHandler(async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    const surveyId = parseInt(req.params.id, 10);
+
+    // Scope probe first: unknown or foreign ids are a plain 404 before any
+    // write is attempted.
+    const scope = await findSurveyScope(prisma, surveyId);
+    if (!scope || scope.ownerId !== req.user.id) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    // Conditional delete: the draft-only guard is part of the statement itself,
+    // so a concurrent publish turns this into a no-op instead of a lost row.
+    const deleted = await deleteSurveyIfDraft(prisma, {
+      surveyId,
+      ownerId: req.user.id,
+    });
+
+    if (deleted) {
+      res.status(204).end();
+      return;
+    }
+
+    const current = await findSurveyScope(prisma, surveyId);
+    if (!current || current.ownerId !== req.user.id) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    sendNotDraft(res);
+  }),
+);
+
+// F-06: copy a draft survey into a new draft with fresh ids.
+ownerSurveysRouter.post(
+  '/:id/duplicate',
+  asyncHandler(async (req, res) => {
+    const existing = await findOwnedSurvey(req, res);
+    if (!existing) return;
+
+    if (existing.status !== 'draft') {
+      sendNotDraft(res);
+      return;
+    }
+
+    const result = await duplicateSurveyAsDraft(prisma, {
+      surveyId: existing.id,
+      ownerId: req.user.id,
+    });
+
+    if (result.outcome === 'not_found') {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+    if (result.outcome === 'conflict') {
+      sendNotDraft(res);
+      return;
+    }
+
+    res.status(201).json({ survey: result.survey });
   }),
 );
 

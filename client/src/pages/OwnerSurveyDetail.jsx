@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
 import { api, ApiError } from '../api.js';
 
 export default function OwnerSurveyDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [survey, setSurvey] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState(null);
+  const [duplicating, setDuplicating] = useState(false);
+  const [duplicateError, setDuplicateError] = useState(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
 
   async function handlePublish() {
     setPublishing(true);
@@ -24,6 +30,38 @@ export default function OwnerSurveyDetail() {
       setConfirmOpen(false);
     } finally {
       setPublishing(false);
+    }
+  }
+
+  async function handleDuplicate() {
+    setDuplicating(true);
+    setDuplicateError(null);
+    navigate(`/owner/surveys/${id}?duplicating=1`);
+    try {
+      const data = await api(`/api/owner/surveys/${id}/duplicate`, { method: 'POST' });
+      if (data?.survey) {
+        navigate(`/owner/surveys/${data.survey.id}`);
+      } else {
+        navigate(`/owner/surveys/${id}`);
+      }
+    } catch (err) {
+      setDuplicateError(err instanceof ApiError ? err.message : 'Failed to duplicate survey');
+      navigate(`/owner/surveys/${id}`);
+    } finally {
+      setDuplicating(false);
+    }
+  }
+
+  async function handleDelete() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await api(`/api/owner/surveys/${id}`, { method: 'DELETE' });
+      navigate('/owner/surveys');
+    } catch (err) {
+      setDeleteError(err instanceof ApiError ? err.message : 'Failed to delete survey');
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -131,6 +169,62 @@ export default function OwnerSurveyDetail() {
                     Publish
                   </button>
                 )}
+                {survey.status === 'draft' && (
+                  <>
+                    <Link
+                      to={`/owner/surveys/${id}/edit`}
+                      data-testid="survey-edit"
+                      style={{
+                        padding: '0.5rem 1.25rem',
+                        borderRadius: '4px',
+                        border: '1px solid #d1d5db',
+                        background: '#fff',
+                        color: '#374151',
+                        fontWeight: 500,
+                        textDecoration: 'none',
+                        textAlign: 'center',
+                      }}
+                    >
+                      Edit
+                    </Link>
+                    <button
+                      type="button"
+                      data-testid="survey-duplicate"
+                      onClick={handleDuplicate}
+                      disabled={duplicating}
+                      style={{
+                        padding: '0.5rem 1.25rem',
+                        borderRadius: '4px',
+                        border: '1px solid #d1d5db',
+                        background: '#fff',
+                        color: '#374151',
+                        fontWeight: 500,
+                        cursor: duplicating ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      {duplicating ? 'Duplicating…' : 'Duplicate'}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="survey-delete"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleteOpen(true);
+                      }}
+                      style={{
+                        padding: '0.5rem 1.25rem',
+                        borderRadius: '4px',
+                        border: '1px solid #fecaca',
+                        background: '#fff',
+                        color: '#dc2626',
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </>
+                )}
                 <Link
                   to={`/owner/surveys/${id}/summary`}
                   data-testid="view-summary-link"
@@ -162,6 +256,22 @@ export default function OwnerSurveyDetail() {
               </div>
             )}
 
+            {duplicateError && (
+              <div
+                data-testid="duplicate-error"
+                role="alert"
+                style={{
+                  color: '#dc2626',
+                  background: '#fee2e2',
+                  padding: '1rem',
+                  borderRadius: '4px',
+                  marginBottom: '1rem',
+                }}
+              >
+                {duplicateError}
+              </div>
+            )}
+
             <hr style={{ border: 'none', borderTop: '1px solid #e5e7eb', margin: '1.5rem 0' }} />
 
             <h2>Questions ({survey.questions?.length || 0})</h2>
@@ -186,18 +296,29 @@ export default function OwnerSurveyDetail() {
                     </span>
                   </div>
 
-                  {q.type === 'single_choice' && q.options && (
+                  {(q.type === 'single_choice' || q.type === 'multi_select') && q.options && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.5rem' }}>
                       {q.options.map((opt) => (
                         <label
                           key={opt.id || opt.position}
                           style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#374151' }}
                         >
-                          <input type="radio" disabled />
+                          <input type={q.type === 'single_choice' ? 'radio' : 'checkbox'} disabled />
                           <span>{opt.label}</span>
                         </label>
                       ))}
+                      {q.type === 'multi_select' && (q.minSelections || q.maxSelections) && (
+                        <span style={{ fontSize: '0.8rem', color: '#6b7280' }}>
+                          Select between {q.minSelections ?? 1} and {q.maxSelections ?? q.options.length} option(s)
+                        </span>
+                      )}
                     </div>
+                  )}
+
+                  {q.type === 'free_text' && (
+                    <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem', color: '#6b7280' }}>
+                      Respondents type an answer of up to 1000 characters.
+                    </p>
                   )}
 
                   {q.type === 'rating' && (
@@ -288,6 +409,87 @@ export default function OwnerSurveyDetail() {
                       }}
                     >
                       {publishing ? 'Publishing…' : 'Publish'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {deleteOpen && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                data-testid="survey-delete-confirm"
+                style={{
+                  position: 'fixed',
+                  inset: 0,
+                  background: 'rgba(0, 0, 0, 0.4)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  zIndex: 10,
+                }}
+              >
+                <div
+                  style={{
+                    background: '#fff',
+                    borderRadius: '8px',
+                    padding: '1.5rem',
+                    maxWidth: '420px',
+                    width: '100%',
+                    boxShadow: '0 10px 25px rgba(0, 0, 0, 0.15)',
+                  }}
+                >
+                  <h2 style={{ marginTop: 0 }}>Delete this survey?</h2>
+                  <p style={{ color: '#4b5563' }}>
+                    <strong>{survey.title}</strong> and its questions will be permanently
+                    deleted. This cannot be undone.
+                  </p>
+                  {deleteError && (
+                    <div
+                      role="alert"
+                      style={{
+                        color: '#dc2626',
+                        background: '#fee2e2',
+                        padding: '0.75rem',
+                        borderRadius: '4px',
+                        marginBottom: '0.75rem',
+                      }}
+                    >
+                      {deleteError}
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteOpen(false)}
+                      disabled={deleting}
+                      style={{
+                        padding: '0.5rem 1rem',
+                        borderRadius: '4px',
+                        border: '1px solid #d1d5db',
+                        background: '#fff',
+                        color: '#374151',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDelete}
+                      disabled={deleting}
+                      style={{
+                        padding: '0.5rem 1rem',
+                        borderRadius: '4px',
+                        border: 'none',
+                        background: '#dc2626',
+                        color: '#fff',
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {deleting ? 'Deleting…' : 'Delete'}
                     </button>
                   </div>
                 </div>

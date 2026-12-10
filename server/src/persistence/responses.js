@@ -26,14 +26,28 @@ export async function createResponseWithAnswers(prisma, { surveyId, respondentId
 
       // 2. Insert answer rows atomically
       for (const ans of answers) {
-        await tx.answer.create({
+        const created = await tx.answer.create({
           data: {
             responseId: response.id,
             questionId: ans.questionId,
             optionId: ans.optionId !== undefined && ans.optionId !== null ? ans.optionId : null,
             ratingValue: ans.ratingValue !== undefined && ans.ratingValue !== null ? ans.ratingValue : null,
+            textValue: typeof ans.text === 'string' ? ans.text : null,
           },
         });
+
+        // multi_select selections are stored one row per selected option
+        if (Array.isArray(ans.optionIds) && ans.optionIds.length > 0) {
+          for (const optionId of ans.optionIds) {
+            await tx.answerOption.create({
+              data: {
+                answerId: created.id,
+                optionId,
+                responseId: response.id,
+              },
+            });
+          }
+        }
       }
 
       return response;
@@ -72,6 +86,10 @@ export async function findResponseById(prisma, id) {
               id: true,
               label: true,
             },
+          },
+          answerOptions: {
+            select: { optionId: true },
+            orderBy: { optionId: 'asc' },
           },
         },
       },

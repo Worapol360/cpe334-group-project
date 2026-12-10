@@ -1,14 +1,17 @@
 /**
- * Survey domain validation according to BR-05 (Specification F-02).
+ * Survey domain validation according to BR-05 (Specification F-02, F-06, F-07).
  *
  * Rules:
  *  - title: required after trimming, <= 200 characters.
  *  - description: optional, <= 2000 characters.
  *  - questions: 1 to 20 questions.
  *  - question.text: required after trimming, <= 500 characters.
- *  - question.type: in {'single_choice', 'rating'}.
- *  - question.type === 'single_choice': 2 to 10 options, each non-empty string <= 200 chars.
+ *  - question.type: in {'single_choice', 'rating', 'free_text', 'multi_select'}.
+ *  - question.type in {'single_choice', 'multi_select'}: 2 to 10 options, each non-empty string <= 200 chars.
  *  - question.type === 'rating': no options permitted (scale fixed 1-5).
+ *  - question.type === 'free_text': no options permitted.
+ *  - question.type === 'multi_select': optional minSelections/maxSelections,
+ *    integers with 1 <= min <= max <= option count (defaults 1 and option count).
  *  - client values for ownerId, status, mode are ignored.
  */
 
@@ -17,10 +20,18 @@ const DESC_MAX = 2000;
 const QUESTIONS_MIN = 1;
 const QUESTIONS_MAX = 20;
 const QUESTION_TEXT_MAX = 500;
-const ALLOWED_QUESTION_TYPES = ['single_choice', 'rating'];
+const ALLOWED_QUESTION_TYPES = ['single_choice', 'rating', 'free_text', 'multi_select'];
+const CHOICE_TYPES = ['single_choice', 'multi_select'];
 const OPTIONS_MIN = 2;
 const OPTIONS_MAX = 10;
 const OPTION_LABEL_MAX = 200;
+const SELECTIONS_MIN = 1;
+
+function sanitizeSelectionBound(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'number' || !Number.isInteger(value)) return { invalid: true };
+  return value;
+}
 
 export function validateSurveyInput(body) {
   const source = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
@@ -112,18 +123,18 @@ export function validateSurveyInput(body) {
         });
       }
 
-      // Single-choice options validation
+      // Options validation for choice-based question types
       let sanitizedOptions = undefined;
-      if (q.type === 'single_choice') {
+      if (CHOICE_TYPES.includes(q.type)) {
         if (!Array.isArray(q.options)) {
           fields.push({
             field: `${qPrefix}.options`,
-            message: 'Options must be an array for single_choice questions',
+            message: `Options must be an array for ${q.type} questions`,
           });
         } else if (q.options.length < OPTIONS_MIN || q.options.length > OPTIONS_MAX) {
           fields.push({
             field: `${qPrefix}.options`,
-            message: `Single choice question must have between ${OPTIONS_MIN} and ${OPTIONS_MAX} options`,
+            message: `Question must have between ${OPTIONS_MIN} and ${OPTIONS_MAX} options`,
           });
         } else {
           sanitizedOptions = [];
@@ -154,6 +165,72 @@ export function validateSurveyInput(body) {
             });
           }
         }
+      } else if (q.type === 'free_text') {
+        if (q.options !== undefined && q.options !== null) {
+          if (!Array.isArray(q.options) || q.options.length > 0) {
+            fields.push({
+              field: `${qPrefix}.options`,
+              message: 'Free text questions cannot have options',
+            });
+          }
+        }
+      }
+
+      // Selection bounds (multi_select only)
+      let sanitizedMinSelections = null;
+      let sanitizedMaxSelections = null;
+      if (q.type === 'multi_select') {
+        const optionCount = Array.isArray(sanitizedOptions) ? sanitizedOptions.length : 0;
+        const min = sanitizeSelectionBound(q.minSelections);
+        const max = sanitizeSelectionBound(q.maxSelections);
+
+        if (min && min.invalid) {
+          fields.push({
+            field: `${qPrefix}.minSelections`,
+            message: 'minSelections must be an integer',
+          });
+        } else if (min !== null && min < SELECTIONS_MIN) {
+          fields.push({
+            field: `${qPrefix}.minSelections`,
+            message: `minSelections must be at least ${SELECTIONS_MIN}`,
+          });
+        }
+
+        if (max && max.invalid) {
+          fields.push({
+            field: `${qPrefix}.maxSelections`,
+            message: 'maxSelections must be an integer',
+          });
+        } else if (max !== null && max < SELECTIONS_MIN) {
+          fields.push({
+            field: `${qPrefix}.maxSelections`,
+            message: `maxSelections must be at least ${SELECTIONS_MIN}`,
+          });
+        }
+
+        if (typeof min === 'number' && typeof max === 'number' && min > max) {
+          fields.push({
+            field: `${qPrefix}.minSelections`,
+            message: 'minSelections must be at most maxSelections',
+          });
+        }
+
+        if (typeof min === 'number' && min > optionCount) {
+          fields.push({
+            field: `${qPrefix}.minSelections`,
+            message: `minSelections must be at most the number of options (${optionCount})`,
+          });
+        }
+
+        if (typeof max === 'number' && max > optionCount) {
+          fields.push({
+            field: `${qPrefix}.maxSelections`,
+            message: `maxSelections must be at most the number of options (${optionCount})`,
+          });
+        }
+
+        sanitizedMinSelections = typeof min === 'number' ? min : null;
+        sanitizedMaxSelections = typeof max === 'number' ? max : null;
       }
 
       if (fields.length === 0) {
@@ -162,6 +239,8 @@ export function validateSurveyInput(body) {
           text: sanitizedQText,
           type: q.type,
           options: sanitizedOptions || [],
+          minSelections: sanitizedMinSelections,
+          maxSelections: sanitizedMaxSelections,
         });
       }
     });

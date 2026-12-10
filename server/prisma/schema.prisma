@@ -52,14 +52,16 @@ model Survey {
 }
 
 model Question {
-  id       Int              @id @default(autoincrement())
-  surveyId Int              @map("survey_id")
-  position Int
-  text     String
-  type     String
-  survey   Survey           @relation(fields: [surveyId], references: [id], onDelete: Cascade)
-  options  QuestionOption[]
-  answers  Answer[]
+  id             Int              @id @default(autoincrement())
+  surveyId       Int              @map("survey_id")
+  position       Int
+  text           String
+  type           String
+  minSelections  Int?             @map("min_selections")
+  maxSelections  Int?             @map("max_selections")
+  survey         Survey           @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  options        QuestionOption[]
+  answers        Answer[]
 
   @@unique([surveyId, position])
   @@map("questions")
@@ -70,36 +72,54 @@ model QuestionOption {
   questionId Int      @map("question_id")
   position   Int
   label      String
-  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  answers    Answer[]
+  question      Question       @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answers       Answer[]
+  answerOptions AnswerOption[]
 
   @@unique([questionId, position])
   @@map("question_options")
 }
 
 model Response {
-  id           Int      @id @default(autoincrement())
-  surveyId     Int      @map("survey_id")
-  respondentId Int      @map("respondent_id")
-  submittedAt  DateTime @default(now()) @map("submitted_at")
-  survey       Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
-  respondent   User     @relation(fields: [respondentId], references: [id], onDelete: Cascade)
-  answers      Answer[]
+  id             Int           @id @default(autoincrement())
+  surveyId       Int           @map("survey_id")
+  respondentId   Int           @map("respondent_id")
+  submittedAt    DateTime      @default(now()) @map("submitted_at")
+  survey         Survey        @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  respondent     User          @relation(fields: [respondentId], references: [id], onDelete: Cascade)
+  answers        Answer[]
+  answerOptions  AnswerOption[]
 
   @@unique([surveyId, respondentId])
   @@map("responses")
 }
 
 model Answer {
-  id          Int             @id @default(autoincrement())
-  responseId  Int             @map("response_id")
-  questionId  Int             @map("question_id")
-  optionId    Int?            @map("option_id")
-  ratingValue Int?            @map("rating_value")
-  response    Response        @relation(fields: [responseId], references: [id], onDelete: Cascade)
-  question    Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  option      QuestionOption? @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  id            Int             @id @default(autoincrement())
+  responseId    Int             @map("response_id")
+  questionId    Int             @map("question_id")
+  optionId      Int?            @map("option_id")
+  ratingValue   Int?            @map("rating_value")
+  textValue     String?         @map("text_value")
+  response      Response        @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  question      Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  option        QuestionOption? @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  answerOptions AnswerOption[]
 
   @@unique([responseId, questionId])
   @@map("answers")
+}
+
+model AnswerOption {
+  answerId   Int            @map("answer_id")
+  optionId   Int            @map("option_id")
+  responseId Int            @map("response_id")
+  answer     Answer         @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  option     QuestionOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  response   Response       @relation(fields: [responseId], references: [id], onDelete: Cascade)
+
+  @@id([answerId, optionId])
+  @@index([responseId])
+  @@index([optionId])
+  @@map("answer_options")
 }

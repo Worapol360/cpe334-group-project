@@ -44,6 +44,10 @@ responsesRouter.get(
           optionId: a.optionId,
           optionLabel: a.option ? a.option.label : null,
           ratingValue: a.ratingValue,
+          text: a.textValue ?? null,
+          optionIds: Array.isArray(a.answerOptions)
+            ? a.answerOptions.map((row) => row.optionId)
+            : [],
         })),
       },
     });

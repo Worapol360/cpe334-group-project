@@ -5,6 +5,7 @@ import Login from './pages/Login.jsx';
 import OwnerSurveys from './pages/OwnerSurveys.jsx';
 import CreateSurvey from './pages/CreateSurvey.jsx';
 import OwnerSurveyDetail from './pages/OwnerSurveyDetail.jsx';
+import EditSurvey from './pages/EditSurvey.jsx';
 import OwnerSurveySummary from './pages/OwnerSurveySummary.jsx';
 import Surveys from './pages/Surveys.jsx';
 import SurveyDetail from './pages/SurveyDetail.jsx';
@@ -17,10 +18,30 @@ function Loading() {
   );
 }
 
-function RequireAuth({ role, children }) {
-  const { user, loading } = useAuth();
+function RequireAuth({ role, preview = false, children }) {
+  const { user, loading, loginGuest } = useAuth();
+  const [previewState, setPreviewState] = useState('idle');
+
+  useEffect(() => {
+    if (!preview || loading || user || previewState !== 'idle') return undefined;
+    let active = true;
+    setPreviewState('trying');
+    loginGuest()
+      .then(() => {
+        if (active) setPreviewState('done');
+      })
+      .catch(() => {
+        if (active) setPreviewState('failed');
+      });
+    return () => {
+      active = false;
+    };
+  }, [preview, loading, user, previewState, loginGuest]);
 
   if (loading) return <Loading />;
+  if (!user && preview && previewState !== 'done' && previewState !== 'failed') {
+    return <Loading />;
+  }
   if (!user) return <Navigate to="/login" replace />;
   if (role && user.role !== role) return <NotAllowed />;
   return children;
@@ -84,6 +105,14 @@ export default function App() {
             }
           />
           <Route
+            path="/owner/surveys/:id/edit"
+            element={
+              <RequireAuth role="owner">
+                <EditSurvey />
+              </RequireAuth>
+            }
+          />
+          <Route
             path="/owner/surveys/:id/summary"
             element={
               <RequireAuth role="owner">
@@ -102,7 +131,7 @@ export default function App() {
           <Route
             path="/surveys/:id"
             element={
-              <RequireAuth role="respondent">
+              <RequireAuth role="respondent" preview>
                 <SurveyDetail />
               </RequireAuth>
             }

@@ -1,9 +1,49 @@
 /**
- * Surveys persistence layer (F-02)
+ * Surveys persistence layer (F-02, F-06, F-07)
  *
  * Implements atomic transactional creation of surveys with questions and options,
- * and scoped owner queries.
+ * draft-only edits and duplicates, and scoped owner queries.
  */
+
+const FULL_SURVEY_INCLUDE = {
+  questions: {
+    orderBy: { position: 'asc' },
+    include: {
+      options: {
+        orderBy: { position: 'asc' },
+      },
+    },
+  },
+};
+
+const CHOICE_TYPES = ['single_choice', 'multi_select'];
+
+async function createQuestions(tx, surveyId, questions) {
+  for (const q of questions) {
+    const createdQ = await tx.question.create({
+      data: {
+        surveyId,
+        position: q.position,
+        text: q.text,
+        type: q.type,
+        minSelections: q.minSelections ?? null,
+        maxSelections: q.maxSelections ?? null,
+      },
+    });
+
+    if (CHOICE_TYPES.includes(q.type) && Array.isArray(q.options) && q.options.length > 0) {
+      for (const opt of q.options) {
+        await tx.questionOption.create({
+          data: {
+            questionId: createdQ.id,
+            position: opt.position,
+            label: opt.label,
+          },
+        });
+      }
+    }
+  }
+}
 
 export async function createSurveyWithQuestions(prisma, { ownerId, title, description, questions }) {
   return prisma.$transaction(async (tx) => {
@@ -19,45 +59,107 @@ export async function createSurveyWithQuestions(prisma, { ownerId, title, descri
     });
 
     // 2. Create questions and options
-    for (const q of questions) {
-      const createdQ = await tx.question.create({
-        data: {
-          surveyId: survey.id,
-          position: q.position,
-          text: q.text,
-          type: q.type,
-        },
-      });
-
-      if (q.type === 'single_choice' && Array.isArray(q.options) && q.options.length > 0) {
-        for (const opt of q.options) {
-          await tx.questionOption.create({
-            data: {
-              questionId: createdQ.id,
-              position: opt.position,
-              label: opt.label,
-            },
-          });
-        }
-      }
-    }
+    await createQuestions(tx, survey.id, questions);
 
     // 3. Return full survey with questions and options ordered by position
     return tx.survey.findUnique({
       where: { id: survey.id },
-      include: {
-        questions: {
-          orderBy: { position: 'asc' },
-          include: {
-            options: {
-              orderBy: { position: 'asc' },
-            },
-          },
-        },
-      },
+      include: FULL_SURVEY_INCLUDE,
     });
   });
 }
+
+/**
+ * F-06: replace the whole definition of a draft survey in one transaction.
+ * The status guard is part of the transaction, so a concurrent publish makes
+ * this edit a no-op (count 0 -> null) instead of a partial write.
+ */
+export async function replaceSurveyDefinition(
+  prisma,
+  { surveyId, ownerId, title, description, questions },
+) {
+  return prisma.$transaction(async (tx) => {
+    const guard = await tx.survey.updateMany({
+      where: { id: surveyId, ownerId, status: 'draft' },
+      data: { title, description: description ?? null },
+    });
+
+    if (guard.count !== 1) {
+      return null;
+    }
+
+    await tx.question.deleteMany({ where: { surveyId } });
+    await createQuestions(tx, surveyId, questions);
+
+    return tx.survey.findUnique({
+      where: { id: surveyId },
+      include: FULL_SURVEY_INCLUDE,
+    });
+  });
+}
+
+/**
+ * F-06: copy a draft survey (new ids, no responses, no publishedAt).
+ * The status guard and the copy run in the same transaction.
+ */
+export async function duplicateSurveyAsDraft(prisma, { surveyId, ownerId }) {
+  return prisma.$transaction(async (tx) => {
+    const source = await tx.survey.findUnique({
+      where: { id: surveyId },
+      include: FULL_SURVEY_INCLUDE,
+    });
+
+    if (!source || source.ownerId !== ownerId) {
+      return { outcome: 'not_found' };
+    }
+    if (source.status !== 'draft') {
+      return { outcome: 'conflict' };
+    }
+
+    const copy = await tx.survey.create({
+      data: {
+        ownerId,
+        title: `${source.title} (copy)`.slice(0, 200),
+        description: source.description,
+        status: 'draft',
+        mode: source.mode,
+        publishedAt: null,
+      },
+    });
+
+    await createQuestions(
+      tx,
+      copy.id,
+      source.questions.map((q) => ({
+        position: q.position,
+        text: q.text,
+        type: q.type,
+        minSelections: q.minSelections,
+        maxSelections: q.maxSelections,
+        options: q.options.map((o) => ({ position: o.position, label: o.label })),
+      })),
+    );
+
+    const created = await tx.survey.findUnique({
+      where: { id: copy.id },
+      include: FULL_SURVEY_INCLUDE,
+    });
+
+    return { outcome: 'created', survey: created };
+  });
+}
+
+/**
+ * F-06: delete a draft survey. The status guard makes this conditional, so a
+ * concurrent publish turns the delete into a 409 instead of removing data.
+ */
+export async function deleteSurveyIfDraft(prisma, { surveyId, ownerId }) {
+  const deleted = await prisma.survey.deleteMany({
+    where: { id: surveyId, ownerId, status: 'draft' },
+  });
+  return deleted.count === 1;
+}
+
 
 export async function listSurveysByOwner(prisma, ownerId) {
   return prisma.survey.findMany({
@@ -69,6 +171,18 @@ export async function listSurveysByOwner(prisma, ownerId) {
       createdAt: true,
     },
     orderBy: { createdAt: 'desc' },
+  });
+}
+
+/**
+ * F-06: cheap ownership probe. Runs before a write so an unknown or foreign
+ * id resolves to a plain 404/403 without loading the definition, and doubles
+ * as the witness that a survey existed before a concurrent delete landed.
+ */
+export async function findSurveyScope(prisma, id) {
+  return prisma.survey.findUnique({
+    where: { id },
+    select: { id: true, ownerId: true },
   });
 }
 
@@ -127,6 +241,8 @@ export async function findPublishedSurveyById(prisma, id) {
           position: true,
           text: true,
           type: true,
+          minSelections: true,
+          maxSelections: true,
           options: {
             orderBy: { position: 'asc' },
             select: { id: true, label: true },

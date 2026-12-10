@@ -9,14 +9,19 @@ import {
 import { validateResponse } from '../../domain/response.js';
 import { asyncHandler, errorBody } from '../errors.js';
 import { loadSession, requireRole } from '../middleware/session.js';
+import { isDevPreview } from '../middleware/devPreview.js';
 
 export const surveysRouter = Router();
 
+const requireRespondent = requireRole('respondent');
+const requireRespondentOrPreview = (req, res, next) =>
+  isDevPreview(req) ? next() : requireRespondent(req, res, next);
+
 surveysRouter.use(loadSession);
-surveysRouter.use(requireRole('respondent'));
 
 surveysRouter.get(
   '/',
+  requireRespondent,
   asyncHandler(async (req, res) => {
     const surveys = await listPublishedSurveys(prisma, req.user?.id);
     res.status(200).json({ surveys });
@@ -25,6 +30,7 @@ surveysRouter.get(
 
 surveysRouter.get(
   '/:id',
+  requireRespondentOrPreview,
   asyncHandler(async (req, res) => {
     if (!/^\d+$/.test(req.params.id)) {
       res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
@@ -52,6 +58,7 @@ surveysRouter.get(
 
 surveysRouter.post(
   '/:id/responses',
+  requireRespondent,
   asyncHandler(async (req, res) => {
     if (!/^\d+$/.test(req.params.id)) {
       res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));

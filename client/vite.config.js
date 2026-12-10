@@ -9,6 +9,11 @@ export default defineConfig({
       '/api': {
         target: process.env.API_PROXY_TARGET || 'http://localhost:8081',
         changeOrigin: false,
+        configure: (proxy) => {
+          proxy.on('proxyReq', (proxyReq) => {
+            proxyReq.setHeader('X-Dev-Client', '1');
+          });
+        },
       },
     },
   },

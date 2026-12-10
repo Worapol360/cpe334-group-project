@@ -146,6 +146,53 @@ export default function OwnerSurveySummary() {
           </table>
         )}
 
+        {question.type === 'multi_select' && (
+          <table className="summary-table">
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th className="summary-col-count">Count</th>
+                <th className="summary-col-percent">Percent</th>
+                <th className="summary-col-bar"> </th>
+              </tr>
+            </thead>
+            <tbody>
+              {question.options.map((option) => (
+                <tr key={option.optionId}>
+                  <td role="cell">{option.label}</td>
+                  <td role="cell">
+                    <span className="summary-stack-label">Count</span>
+                    <span data-testid={`ms-count-${option.optionId}`}>{option.count}</span>
+                  </td>
+                  <td role="cell">
+                    <span className="summary-stack-label">Percent</span>
+                    <span data-testid={`ms-percent-${option.optionId}`}>
+                      {formatPercent(option.percent)}
+                    </span>
+                  </td>
+                  <td role="cell" className="summary-bar-cell">
+                    <div
+                      className="summary-bar"
+                      style={{
+                        width: `${option.percent}%`,
+                        minWidth: option.count > 0 ? '4px' : 0,
+                      }}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {question.type === 'free_text' && (
+          <p style={{ margin: '0.5rem 0 0', color: '#374151' }}>
+            <span data-testid={`ft-answer-count-${question.questionId}`}>
+              {question.answerCount} {question.answerCount === 1 ? 'answer' : 'answers'}
+            </span>
+          </p>
+        )}
+
         {question.type === 'rating' && (
           <div>
             <table className="summary-table">
