@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
+import bcrypt from 'bcryptjs';
 import { prisma, resetAndSeed } from '../harness/db.js';
 import { createApp } from '../../src/app.js';
 
@@ -111,7 +112,7 @@ function collectKeys(value, acc = new Set()) {
 async function createThirdRespondent() {
   const existing = await prisma.user.findUnique({ where: { email: RESPONDENT3 } });
   if (existing) return existing;
-  const passwordHash = 'not-a-real-hash';
+  const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
   return prisma.user.create({
     data: {
       email: RESPONDENT3,
