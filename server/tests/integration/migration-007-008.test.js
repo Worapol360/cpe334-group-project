@@ -203,7 +203,7 @@ describe('Migrations 007 and 008 on older Sprint 1/F-06/F-07 data', () => {
       ]);
 
       const relation = await scratch.$queryRaw`
-        SELECT to_regclass('public.survey_eligibilities') AS table_name`;
+        SELECT to_regclass('public.survey_eligibilities')::text AS table_name`;
       expect(relation[0].table_name).toBe('survey_eligibilities');
 
       await expect(
