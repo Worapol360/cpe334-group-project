@@ -113,12 +113,13 @@ ownerSurveysRouter.get(
       return;
     }
 
+    const { eligibilityMode, eligibilities, ...surveyFields } = survey;
     res.status(200).json({
       survey: {
-        ...survey,
+        ...surveyFields,
         eligibility: {
-          mode: survey.eligibilityMode,
-          respondentIds: survey.eligibilities.map((entry) => entry.respondentId),
+          mode: eligibilityMode,
+          respondentIds: eligibilities.map((entry) => entry.respondentId),
         },
       },
     });
