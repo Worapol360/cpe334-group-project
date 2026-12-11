@@ -18,30 +18,10 @@ function Loading() {
   );
 }
 
-function RequireAuth({ role, preview = false, children }) {
-  const { user, loading, loginGuest } = useAuth();
-  const [previewState, setPreviewState] = useState('idle');
-
-  useEffect(() => {
-    if (!preview || loading || user || previewState !== 'idle') return undefined;
-    let active = true;
-    setPreviewState('trying');
-    loginGuest()
-      .then(() => {
-        if (active) setPreviewState('done');
-      })
-      .catch(() => {
-        if (active) setPreviewState('failed');
-      });
-    return () => {
-      active = false;
-    };
-  }, [preview, loading, user, previewState, loginGuest]);
+function RequireAuth({ role, children }) {
+  const { user, loading } = useAuth();
 
   if (loading) return <Loading />;
-  if (!user && preview && previewState !== 'done' && previewState !== 'failed') {
-    return <Loading />;
-  }
   if (!user) return <Navigate to="/login" replace />;
   if (role && user.role !== role) return <NotAllowed />;
   return children;
@@ -131,7 +111,7 @@ export default function App() {
           <Route
             path="/surveys/:id"
             element={
-              <RequireAuth role="respondent" preview>
+              <RequireAuth role="respondent">
                 <SurveyDetail />
               </RequireAuth>
             }

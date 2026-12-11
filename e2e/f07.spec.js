@@ -164,7 +164,9 @@ test('TC-F07-12c: owner summary shows multi_select count/percent rows, a free_te
   page,
 }) => {
   const surveyId = await createAndPublishNewTypeSurvey(page, 'F-07 E2E Summary Fixture');
-  const questions = await getSurveyQuestions(page, surveyId);
+  const ownerRes = await page.request.get(`/api/owner/surveys/${surveyId}`);
+  expect(ownerRes.status()).toBe(200);
+  const questions = (await ownerRes.json()).survey.questions;
   const freeQuestion = questions.find((q) => q.type === 'free_text');
   const multiQuestion = questions.find((q) => q.type === 'multi_select');
   expect(freeQuestion).toBeTruthy();
@@ -176,6 +178,7 @@ test('TC-F07-12c: owner summary shows multi_select count/percent rows, a free_te
   await expect(page.getByTestId('summary-error')).toHaveCount(0);
 
   await logout(page);
+  await loginAs(page, RESPONDENT_EMAIL);
   await answerWithNewTypes(page, surveyId, {
     text: FREE_TEXT_ANSWER,
     labels: [OPTION_LABELS[0], OPTION_LABELS[2]],
