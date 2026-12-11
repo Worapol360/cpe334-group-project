@@ -3,13 +3,13 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.3 |
+| Version | v0.4 |
 | Date | 2026-12-11 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `feature-specs.md`, `api-spec.md`, `ui-spec.md` (this folder); `../sprint-1/tests.md` (Sprint 1 STS + Product DoD, unchanged) |
 
-Feature-level test specifications (STS) are in §5, system-level tests in §3, the Sprint 2 Definition of Done in §4 and the **Consistency check** in §6. Sprint 1 tests and their results (`../sprint-1/tests.md`) are unchanged; every Sprint 2 feature names its protecting Sprint 1 tests. PR #81 registers four Sprint 1 F-01 regression tests (TC-INT-10..13, §3) bound to Sprint 1 ACs.
+Feature-level test specifications (STS) are in §5, system-level tests in §3, the Sprint 2 Definition of Done in §4 and the **Consistency check** in §6. Sprint 1 test coverage remains unchanged except for the TC-F03-04 transition expectation revised by F-08 (CHG-05); every Sprint 2 feature names its protecting Sprint 1 tests. PR #81 registers four Sprint 1 F-01 regression tests (TC-INT-10..13, §3) bound to Sprint 1 ACs.
 
 ## 1. Conventions
 
@@ -123,6 +123,8 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F08-09 | 09 | E2E | owner detail UI; published survey | Close, confirm, cancel path | confirmation shown; badge `closed`; Close hidden after; cancel sends no request |
 | TC-F08-10 | 01, 02 | Unit | transition function over all 9 pairs (publish + close) | evaluate | only `draft→published` and `published→closed` allowed |
 | TC-F08-11 | 02, 05 | API/DB | 20× loop of close races and close+submit races | repeat TC-F08-02/05 | stable results, no flake |
+
+**Sprint 1 expectation updated by F-08 (CHG-05):** TC-F03-04 now permits `published→closed` under AC-F08-01 / D-10. `draft→published` remains allowed; all other transitions remain disallowed.
 
 ### F-09 Respondent eligibility control
 | Test | AC | Level | Precondition / input | Action | Expected result |
@@ -274,3 +276,4 @@ Eligibility cap of 200 ids (D-13, confirmed); no eligibility import/CSV; raw vie
 | v0.1 | 2026-12-09 | Initial Sprint 2 test specification: 59 AC / 76 TC, system tests TC-INT-08..09, TC-E2E-06..07, TC-MAN-03, Consistency check | Issue #74 |
 | v0.2 | 2026-12-11 | Added TC-F06-12 (PUT ignores client-sent owner/status/role), TC-F07-14/15 (empty and foreign multi_select selections), TC-F07-16 (aggregate unit), TC-F07-17 (migration 006 on Sprint 1 data): 59 AC / 81 TC, counts and consistency check updated | Issue #81 |
 | v0.3 | 2026-12-11 | Registered PR #81 guest-removal regression tests as TC-INT-10..13 bound to Sprint 1 AC-F01-02/04/06/07 (formerly ad-hoc TC-PR81-01..04): 59 AC / 85 TC, counts and consistency check updated; known-limitations notes added | PR #81 review round 2 |
+| v0.4 | 2026-12-11 | Recorded F-08's changed expected result for Sprint 1 TC-F03-04: `published→closed` is now allowed; other transitions remain unchanged | CHG-05, issue #76 |
