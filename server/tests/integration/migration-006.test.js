@@ -69,16 +69,21 @@ let fixture = null;
 let before006 = null;
 let migrationError = null;
 
+const dirs = fs
+  .readdirSync(migrationsDir)
+  .filter((name) => fs.statSync(path.join(migrationsDir, name)).isDirectory())
+  .sort();
+const mig006 = dirs.find((name) => name.includes('_006_'));
+// Ordering-based selection: every directory that sorts strictly before the 006
+// migration is a pre-006 migration. Excluding by name match alone is wrong:
+// a later migration whose name happens to contain "_006_" would be skipped,
+// and migrations after 006 would be applied before the fixture is snapshotted.
+const pre006 = mig006 ? dirs.filter((name) => name < mig006) : [];
+
 beforeAll(async () => {
   await prisma.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${scratchName}" WITH (FORCE)`);
   await prisma.$executeRawUnsafe(`CREATE DATABASE "${scratchName}"`);
 
-  const dirs = fs
-    .readdirSync(migrationsDir)
-    .filter((name) => fs.statSync(path.join(migrationsDir, name)).isDirectory())
-    .sort();
-  const pre006 = dirs.filter((name) => !name.includes('_006_'));
-  const mig006 = dirs.find((name) => name.includes('_006_'));
   if (!mig006 || pre006.length === 0) {
     throw new Error('Expected Sprint 1 migrations plus 006_question_types under prisma/migrations');
   }
@@ -145,13 +150,10 @@ describe('F-07 migration 006_question_types on Sprint 1 data', () => {
     'TC-F07-17 (migration): 006 applies on top of the Sprint 1 migrations and leaves every pre-existing row unchanged',
     async () => {
       expect(before006).not.toBeNull();
-      const mig006Dir = fs
-        .readdirSync(migrationsDir)
-        .find((name) => name.includes('_006_'));
-      expect(mig006Dir).toBeDefined();
+      expect(mig006).toBeDefined();
 
       try {
-        applySqlFile(path.join(migrationsDir, mig006Dir, 'migration.sql'), scratchUrlString);
+        applySqlFile(path.join(migrationsDir, mig006, 'migration.sql'), scratchUrlString);
       } catch (error) {
         migrationError = error;
         throw error;
