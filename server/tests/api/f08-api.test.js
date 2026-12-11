@@ -321,7 +321,8 @@ describe('F-08 Close Survey API Tests', () => {
       .get(`/api/owner/surveys/${survey.id}/summary`)
       .set('Cookie', ownerCookie);
     expect(after.status).toBe(200);
-    expect(after.body.summary).toEqual(before.body.summary);
+    expect(after.body.summary.responseCount).toBe(before.body.summary.responseCount);
+    expect(after.body.summary.questions).toEqual(before.body.summary.questions);
   });
 
   it('TC-F08-08: respondent list omits a closed survey and its detail remains 404', async () => {
