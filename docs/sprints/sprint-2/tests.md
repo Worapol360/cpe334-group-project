@@ -142,6 +142,8 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F09-10 | 04, 05 | Unit | eligibility predicate: mode `all`; `selected` member; non-member | evaluate | true; true; false |
 | TC-F09-11 | 02, 03 | API/DB | eligibility PUT racing publish | parallel | consistent end state (never a `selected` list after publish); loser 409 |
 | TC-F09-12 | 09 | Manual | all eligibility UI states | inspect loading/empty/error/locked/inline-error | checklist ticked |
+| TC-F09-13 | 01 | E2E | create page with default `all` eligibility | create a survey | no eligibility PUT; created survey retains mode `all` |
+| TC-F09-14 | 02 | E2E | selected eligibility PUT returns 500 after survey creation | recover to edit, change title, save | error shown; one survey only; edited title persists |
 
 ### F-10 Raw-response access policy and viewer
 | Test | AC | Level | Precondition / input | Action | Expected result |
