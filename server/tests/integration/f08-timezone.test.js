@@ -71,11 +71,20 @@ async function createPublishedSurvey(title) {
 
 beforeAll(async () => {
   const [database] = await prisma.$queryRaw`
-    SELECT datconfig
+    SELECT oid, datname
     FROM pg_database
     WHERE datname = current_database()
   `;
-  const timezoneSetting = (database.datconfig || []).find((setting) =>
+  if (database.datname !== TEST_DATABASE_NAME) {
+    throw new Error('F-08 timezone test is connected to a database other than DATABASE_URL_TEST.');
+  }
+  const [databaseSettings] = await prisma.$queryRaw`
+    SELECT setconfig
+    FROM pg_db_role_setting
+    WHERE setdatabase = ${database.oid}
+      AND setrole = 0
+  `;
+  const timezoneSetting = (databaseSettings?.setconfig || []).find((setting) =>
     setting.toLowerCase().startsWith('timezone='),
   );
   originalDatabaseTimezone = timezoneSetting
@@ -89,7 +98,7 @@ beforeAll(async () => {
   await prisma.$connect();
 
   const [connectionTimezone] = await prisma.$queryRaw`SHOW TIME ZONE`;
-  if (connectionTimezone.TimeZone !== 'Asia/Bangkok') {
+  if (Object.values(connectionTimezone)[0] !== 'Asia/Bangkok') {
     throw new Error('Prisma connection did not adopt the test database timezone.');
   }
 });
