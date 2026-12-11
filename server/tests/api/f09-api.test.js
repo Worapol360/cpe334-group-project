@@ -261,14 +261,29 @@ describe('F-09 Respondent Eligibility API Tests', () => {
     const respondentCookie = await loginUser(RESPONDENT2);
     const survey = await createSurvey({
       title: 'TC-F09-04 hidden from respondent',
-      status: 'published',
     });
     const eligibleId = (await findUser(RESPONDENT1)).id;
     const configured = await putEligibility(ownerCookie, survey.id, {
       mode: 'selected',
       respondentIds: [eligibleId],
     });
-    expect(configured.status, JSON.stringify(configured.body)).toBe(200);
+    expect(configured.status).toBe(200);
+
+    const eligibilityBeforePublish = await getEligibility(ownerCookie, survey.id);
+    expect(eligibilityBeforePublish.status).toBe(200);
+    const published = await publishSurvey(ownerCookie, survey.id);
+    expect(published.status).toBe(200);
+
+    const lockedUpdate = await putEligibility(ownerCookie, survey.id, {
+      mode: 'all',
+      respondentIds: [],
+    });
+    expect(lockedUpdate.status).toBe(409);
+    expect(lockedUpdate.body.error.code).toBe('INVALID_STATE_TRANSITION');
+    const eligibilityAfterAttempt = await getEligibility(ownerCookie, survey.id);
+    expect(eligibilityAfterAttempt.body.eligibility).toEqual(
+      eligibilityBeforePublish.body.eligibility,
+    );
 
     const list = await request(app).get('/api/surveys').set('Cookie', respondentCookie);
     expect(list.status).toBe(200);
@@ -319,7 +334,6 @@ describe('F-09 Respondent Eligibility API Tests', () => {
     const respondentCookie = await loginUser(RESPONDENT1);
     const survey = await createSurvey({
       title: 'TC-F09-05 eligible response',
-      status: 'published',
     });
     const respondentId = (await findUser(RESPONDENT1)).id;
     const configured = await putEligibility(ownerCookie, survey.id, {
@@ -327,6 +341,22 @@ describe('F-09 Respondent Eligibility API Tests', () => {
       respondentIds: [respondentId],
     });
     expect(configured.status).toBe(200);
+
+    const eligibilityBeforePublish = await getEligibility(ownerCookie, survey.id);
+    expect(eligibilityBeforePublish.status).toBe(200);
+    const published = await publishSurvey(ownerCookie, survey.id);
+    expect(published.status).toBe(200);
+
+    const lockedUpdate = await putEligibility(ownerCookie, survey.id, {
+      mode: 'all',
+      respondentIds: [],
+    });
+    expect(lockedUpdate.status).toBe(409);
+    expect(lockedUpdate.body.error.code).toBe('INVALID_STATE_TRANSITION');
+    const eligibilityAfterAttempt = await getEligibility(ownerCookie, survey.id);
+    expect(eligibilityAfterAttempt.body.eligibility).toEqual(
+      eligibilityBeforePublish.body.eligibility,
+    );
 
     const list = await request(app).get('/api/surveys').set('Cookie', respondentCookie);
     expect(list.status).toBe(200);
