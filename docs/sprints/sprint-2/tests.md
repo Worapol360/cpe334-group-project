@@ -3,7 +3,7 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.4 |
+| Version | v0.5 |
 | Date | 2026-12-11 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
@@ -27,12 +27,12 @@ Feature-level test specifications (STS) are in §5, system-level tests in §3, t
 |---|---|---|
 | F-06 | 10 | 12 |
 | F-07 | 12 | 17 |
-| F-08 | 9 | 11 |
-| F-09 | 9 | 12 |
+| F-08 | 9 | 13 |
+| F-09 | 9 | 16 |
 | F-10 | 10 | 13 |
 | F-11 | 9 | 11 |
 | System (Sprint 2 extension of TEST-01 + PR #81 Sprint 1 F-01 regression) | – | 9 |
-| **Total** | **59** | **85** |
+| **Total** | **59** | **91** |
 
 ## 3. System-level tests (Sprint 2)
 
@@ -124,6 +124,7 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F08-10 | 01, 02 | Unit | transition function over all 9 pairs (publish + close) | evaluate | only `draft→published` and `published→closed` allowed |
 | TC-F08-11 | 02, 05 | API/DB | 20× loop of close races and close+submit races | repeat TC-F08-02/05 | stable results, no flake |
 | TC-F08-12 | 01 | Integration | test database session timezone is `Asia/Bangkok` | close a published survey | `closedAt` and `publishedAt` remain within 5 seconds of the application clock |
+| TC-F08-13 | 01 | Integration | scratch DB with all migrations ordered before 007 and existing published/draft survey data | apply migration 007 | migration succeeds; existing rows unchanged; published surveys have `closed_at IS NULL` |
 
 **Sprint 1 expectation updated by F-08 (CHG-05):** TC-F03-04 now permits `published→closed` under AC-F08-01 / D-10. `draft→published` remains allowed; all other transitions remain disallowed.
 
@@ -144,6 +145,8 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F09-12 | 09 | Manual | all eligibility UI states | inspect loading/empty/error/locked/inline-error | checklist ticked |
 | TC-F09-13 | 01 | E2E | create page with default `all` eligibility | create a survey | no eligibility PUT; created survey retains mode `all` |
 | TC-F09-14 | 02 | E2E | selected eligibility PUT returns 500 after survey creation | recover to edit, change title, save | error shown; one survey only; edited title persists |
+| TC-F09-15 | 02 | API | owner requests own survey detail | `GET /api/owner/surveys/{id}` | only contract fields returned; eligibility is `{mode, respondentIds}` without raw eligibility keys |
+| TC-F09-16 | 01, 02 | Integration | scratch DB after migrations before 007, populated with older Sprint 1/F-06/F-07 rows | apply migrations 007 and 008 | old rows unchanged; existing surveys default to `all`; eligibility table enforces its key, foreign keys, checks, and survey-delete cascade |
 
 ### F-10 Raw-response access policy and viewer
 | Test | AC | Level | Precondition / input | Action | Expected result |
@@ -209,7 +212,7 @@ Each test links to its AC (`feature-specs.md`).
 | AC-F07-10 | TC-F07-10, TC-F07-16 |
 | AC-F07-11 | TC-F07-11 |
 | AC-F07-12 | TC-F07-12 |
-| AC-F08-01 | TC-F08-01, TC-F08-10 |
+| AC-F08-01 | TC-F08-01, TC-F08-10, TC-F08-12, TC-F08-13 |
 | AC-F08-02 | TC-F08-02, TC-F08-10, TC-F08-11 |
 | AC-F08-03 | TC-F08-03 |
 | AC-F08-04 | TC-F08-04 |
@@ -218,15 +221,15 @@ Each test links to its AC (`feature-specs.md`).
 | AC-F08-07 | TC-F08-07 |
 | AC-F08-08 | TC-F08-08 |
 | AC-F08-09 | TC-F08-09 |
-| AC-F09-01 | TC-F09-01 |
-| AC-F09-02 | TC-F09-02, TC-F09-11 |
+| AC-F09-01 | TC-F09-01, TC-F09-16 |
+| AC-F09-02 | TC-F09-02, TC-F09-11, TC-F09-15, TC-F09-16 |
 | AC-F09-03 | TC-F09-03, TC-F09-11 |
 | AC-F09-04 | TC-F09-04, TC-F09-10 |
 | AC-F09-05 | TC-F09-05, TC-F09-10 |
 | AC-F09-06 | TC-F09-06 |
 | AC-F09-07 | TC-F09-07 |
 | AC-F09-08 | TC-F09-08 |
-| AC-F09-09 | TC-F09-09, TC-F09-12 |
+| AC-F09-09 | TC-F09-09, TC-F09-12, TC-F09-13, TC-F09-14 |
 | AC-F10-01 | TC-F10-01, TC-F10-11 |
 | AC-F10-02 | TC-F10-02 |
 | AC-F10-03 | TC-F10-03, TC-F10-12 |
@@ -253,12 +256,12 @@ Counts per feature (AC / TC) and coverage:
 |---|---|---|---|---|---|
 | F-06 | 10 | 12 | 10/10 | 12/12 | none |
 | F-07 | 12 | 17 | 12/12 | 17/17 | none |
-| F-08 | 9 | 11 | 9/9 | 11/11 | none |
-| F-09 | 9 | 12 | 9/9 | 12/12 | none |
+| F-08 | 9 | 13 | 9/9 | 13/13 | none |
+| F-09 | 9 | 16 | 9/9 | 16/16 | none |
 | F-10 | 10 | 13 | 10/10 | 13/13 | none |
 | F-11 | 9 | 11 | 9/9 | 11/11 | none |
 | System | – | 9 | – | 9/9 (TC-INT-08 → AC-F06-01, AC-F07-05, AC-F08-01, AC-F09-05, AC-F10-03, AC-F11-07; TC-INT-09 → AC-F06-04/05, AC-F08-04, AC-F09-08, AC-F10-05, AC-F11-04/08; TC-E2E-06 → AC-F06-10, AC-F08-09, AC-F09-09; TC-E2E-07 → AC-F07-12, AC-F10-10, AC-F11-09; TC-MAN-03 → AC-F06-10, AC-F07-12, AC-F08-09, AC-F09-09, AC-F10-10, AC-F11-09; TC-INT-10 → AC-F01-02; TC-INT-11 → AC-F01-04; TC-INT-12 → AC-F01-02, AC-F01-06; TC-INT-13 → AC-F01-04, AC-F01-07) | none |
-| **Total** | **59** | **85** | **59/59** | **85/85** | **none** |
+| **Total** | **59** | **91** | **59/59** | **91/91** | **none** |
 
 The four AC-F01 rows above are Sprint 1 ACs (in `../sprint-1/feature-specs.md`) covered by the PR #81 regression tests; they are not counted in the 59 Sprint 2 ACs.
 
@@ -280,3 +283,4 @@ Eligibility cap of 200 ids (D-13, confirmed); no eligibility import/CSV; raw vie
 | v0.2 | 2026-12-11 | Added TC-F06-12 (PUT ignores client-sent owner/status/role), TC-F07-14/15 (empty and foreign multi_select selections), TC-F07-16 (aggregate unit), TC-F07-17 (migration 006 on Sprint 1 data): 59 AC / 81 TC, counts and consistency check updated | Issue #81 |
 | v0.3 | 2026-12-11 | Registered PR #81 guest-removal regression tests as TC-INT-10..13 bound to Sprint 1 AC-F01-02/04/06/07 (formerly ad-hoc TC-PR81-01..04): 59 AC / 85 TC, counts and consistency check updated; known-limitations notes added | PR #81 review round 2 |
 | v0.4 | 2026-12-11 | Recorded F-08's changed expected result for Sprint 1 TC-F03-04: `published→closed` is now allowed; other transitions remain unchanged | CHG-05, issue #76 |
+| v0.5 | 2026-12-11 | Registered TC-F09-15 (owner-detail contract) and TC-F08-13/TC-F09-16 (migrations 007/008 on older data); updated AC mappings and counts to 59 AC / 91 TC | Issue #76 review |
