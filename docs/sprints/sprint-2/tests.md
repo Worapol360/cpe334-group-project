@@ -123,6 +123,7 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F08-09 | 09 | E2E | owner detail UI; published survey | Close, confirm, cancel path | confirmation shown; badge `closed`; Close hidden after; cancel sends no request |
 | TC-F08-10 | 01, 02 | Unit | transition function over all 9 pairs (publish + close) | evaluate | only `draft→published` and `published→closed` allowed |
 | TC-F08-11 | 02, 05 | API/DB | 20× loop of close races and close+submit races | repeat TC-F08-02/05 | stable results, no flake |
+| TC-F08-12 | 01 | Integration | test database session timezone is `Asia/Bangkok` | close a published survey | `closedAt` and `publishedAt` remain within 5 seconds of the application clock |
 
 **Sprint 1 expectation updated by F-08 (CHG-05):** TC-F03-04 now permits `published→closed` under AC-F08-01 / D-10. `draft→published` remains allowed; all other transitions remain disallowed.
 
