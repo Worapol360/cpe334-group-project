@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.2 |
-| Date | 2026-12-09 |
+| Version | v0.3 |
+| Date | 2026-12-11 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `feature-specs.md`, `ui-spec.md`, `tests.md` (this folder); `../../system-sds.md` §6 (conventions, error envelope, status policy, endpoint catalogue), §7 (role matrix) |
@@ -148,8 +148,15 @@ Errors: 401, 403, 404.
 
 ### GET /api/owner/surveys/respondents
 
-Owner-only account options for the eligibility picker. Success `200`:
-`{ "respondents": [{ "id": 4, "displayName": "Student One", "email": "respondent1@example.test" }] }`.
+**Contract revision (v0.3, 2026-12-11).** The owner needs a respondent list to choose eligible users, and eligibility must be settable when creating a survey.
+
+**Status: pending teammate confirmation.**
+
+| Method & path | Auth | Success | Errors |
+|---|---|---|---|
+| `GET /api/owner/surveys/respondents` | owner only | `200 {"respondents":[{"id":4,"displayName":"Student One","email":"respondent1@example.test"}]}` | 401 `UNAUTHENTICATED`; 403 `FORBIDDEN` |
+
+The response contains only respondent `id`, `displayName`, and `email`; it never includes passwords or hashes, roles, session data, or tokens.
 
 ### PUT /api/owner/surveys/{id}/eligibility
 
@@ -237,3 +244,4 @@ Empty state: `200 { "responses": [], "page": 1, "limit": 20, "total": 0 }` (D-23
 |---|---|---|---|
 | v0.1 | 2026-12-09 | Worapol360, aranedlek | Initial Sprint 2 API contract for F-06..F-11 (issue #74) |
 | v0.2 | 2026-12-11 | Worapol360 | Align response-submission check order with the implementation; unknown and ineligible surveys remain indistinguishable as the same 404 response |
+| v0.3 | 2026-12-11 | Worapol360 | Contract revision: detail owner-only respondents endpoint fields/errors and the create-time eligibility picker; Status: pending teammate confirmation |
