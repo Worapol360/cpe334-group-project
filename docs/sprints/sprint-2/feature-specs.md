@@ -348,7 +348,7 @@ Publish transitions (TC-F03-01..05), draft/closed invisibility to respondents (T
 | Owner → reviewer | Student A → Student B |
 | Linked requirements | FR-15, BR-10 (replaced), BR-04 (draft-only edits), BR-08, NFR-03, NFR-09 |
 | Depends on | F-04 (submission), F-08 (close), F-02/F-06 (draft definition) |
-| Status | Draft contract (v0.1), not implemented |
+| Status | Draft contract (v0.2), not implemented |
 
 > UI: `ui-spec.md` · API: `api-spec.md` · Tests (STS): `tests.md` §5 (F-09).
 
@@ -396,7 +396,7 @@ Example: `api-spec.md` §F-09.
 ### Validation, boundaries, permissions, concurrency
 * `mode='selected'` requires 1–200 ids (boundary: 200 ok, 201 → 422; 0 → 422), each unique, existing, and role `respondent`; otherwise 422 with `fields[]` (D-13, D-16).
 * Configuration write runs in one transaction with a conditional status guard (`status='draft'`); racing publish → one of them gets 409 and the stored state is consistent (never a `selected` list written after publish).
-* Eligibility check on read/submit happens **before** any 404-leaking detail and before the insert (submit: check inside the same transaction as the insert, D-12 pattern).
+* Submission checks existence under the survey-row lock before eligibility, then checks status and writes in the same transaction. Unknown and ineligible surveys return the same `404 NOT_FOUND` body, so this implementation order is not observable and still prevents an existence leak.
 
 ### Acceptance criteria
 | AC | Given | When | Then |
@@ -435,6 +435,7 @@ Default-all visibility (TC-F03-07, TC-F04-01), publish flow (TC-F03-01..06), dup
 | Version | Date | Change | Reason |
 |---|---|---|---|
 | v0.1 | 2026-12-09 | Initial Sprint 2 contract (D-13..D-16) | Issue #74 |
+| v0.2 | 2026-12-11 | Align submission check-order description with the implementation; unknown and ineligible surveys retain the same 404 response | Issue #76 review |
 
 ---
 
