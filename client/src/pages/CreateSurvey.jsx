@@ -9,7 +9,6 @@ export default function CreateSurvey() {
   const navigate = useNavigate();
   const [eligibility, setEligibility] = useState({ mode: 'all', respondentIds: [] });
   const [eligibilityError, setEligibilityError] = useState(null);
-  const [createdSurveyId, setCreatedSurveyId] = useState(null);
 
   async function handleCreate(payload) {
     setEligibilityError(null);
@@ -18,27 +17,32 @@ export default function CreateSurvey() {
       return;
     }
 
-    let surveyId = createdSurveyId;
-    if (!surveyId) {
-      const res = await api('/api/owner/surveys', {
-        method: 'POST',
-        body: payload,
-      });
-      surveyId = res?.survey?.id;
-      if (!surveyId) throw new Error('The survey could not be created');
-      setCreatedSurveyId(surveyId);
-    }
+    const res = await api('/api/owner/surveys', {
+      method: 'POST',
+      body: payload,
+    });
+    const surveyId = res?.survey?.id;
+    if (!surveyId) throw new Error('The survey could not be created');
 
-    try {
-      await api(`/api/owner/surveys/${surveyId}/eligibility`, {
-        method: 'PUT',
-        body: eligibility,
-      });
-    } catch (err) {
-      if (err instanceof ApiError && Array.isArray(err.body?.error?.fields)) {
-        setEligibilityError(err.body.error.fields.map((field) => field.message).join(' '));
+    if (eligibility.mode === 'selected') {
+      try {
+        await api(`/api/owner/surveys/${surveyId}/eligibility`, {
+          method: 'PUT',
+          body: eligibility,
+        });
+      } catch (err) {
+        const fields = err instanceof ApiError ? err.body?.error?.fields : null;
+        const details = Array.isArray(fields)
+          ? fields.map((field) => field.message).join(' ')
+          : '';
+        navigate(`/owner/surveys/${surveyId}/edit`, {
+          state: {
+            eligibilitySaveError:
+              `The survey was created, but the eligibility setting was not saved.${details ? ` ${details}` : ''}`,
+          },
+        });
+        return;
       }
-      throw err;
     }
 
     navigate(`/owner/surveys/${surveyId}`);

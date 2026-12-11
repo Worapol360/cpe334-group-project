@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
 import SurveyForm from '../components/SurveyForm.jsx';
 import EligibilityEditor from '../components/EligibilityEditor.jsx';
@@ -18,6 +18,7 @@ function toFormQuestions(survey) {
 export default function EditSurvey() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [survey, setSurvey] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -89,6 +90,22 @@ export default function EditSurvey() {
           </Link>
           <h1 style={{ marginTop: '0.5rem' }}>Edit Survey</h1>
         </div>
+
+        {location.state?.eligibilitySaveError && (
+          <div
+            data-testid="eligibility-save-error"
+            role="alert"
+            style={{
+              color: '#b91c1c',
+              background: '#fee2e2',
+              padding: '1rem',
+              borderRadius: '4px',
+              marginBottom: '1.5rem',
+            }}
+          >
+            {location.state.eligibilitySaveError}
+          </div>
+        )}
 
         {loading && <p data-testid="loading">Loading survey…</p>}
 
