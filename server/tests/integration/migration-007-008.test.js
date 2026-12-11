@@ -195,6 +195,7 @@ describe('Migrations 007 and 008 on older Sprint 1/F-06/F-07 data', () => {
     async () => {
       applySqlFile(migration008);
 
+      expect(await snapshotExistingRows(scratch)).toEqual(before007);
       const surveys = await scratch.$queryRaw`
         SELECT id, eligibility_mode FROM surveys ORDER BY id`;
       expect(surveys).toEqual([
