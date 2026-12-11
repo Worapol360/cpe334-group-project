@@ -260,3 +260,14 @@ export async function publishSurveyIfDraft(prisma, id, publishedAt) {
   });
   return result.count === 1;
 }
+
+export async function closeSurveyIfPublished(prisma, { surveyId, ownerId }) {
+  const updated = await prisma.$executeRaw`
+    UPDATE surveys
+    SET status = 'closed', closed_at = CURRENT_TIMESTAMP
+    WHERE id = ${surveyId}
+      AND owner_id = ${ownerId}
+      AND status = 'published'
+  `;
+  return updated === 1;
+}

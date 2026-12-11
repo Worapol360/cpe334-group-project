@@ -128,6 +128,7 @@ export default function OwnerSurveys() {
                   </td>
                   <td style={{ padding: '0.75rem' }}>
                     <span
+                      data-testid="status-badge"
                       style={{
                         padding: '0.2rem 0.6rem',
                         borderRadius: '9999px',

@@ -44,6 +44,7 @@ model Survey {
   mode        String     @default("identified")
   createdAt   DateTime   @default(now()) @map("created_at")
   publishedAt DateTime?  @map("published_at")
+  closedAt    DateTime?  @map("closed_at")
   owner       User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   questions   Question[]
   responses   Response[]

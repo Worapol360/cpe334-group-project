@@ -6,6 +6,7 @@ import {
   findSurveyScope,
   findSurveyById,
   publishSurveyIfDraft,
+  closeSurveyIfPublished,
   replaceSurveyDefinition,
   duplicateSurveyAsDraft,
   deleteSurveyIfDraft,
@@ -134,6 +135,36 @@ ownerSurveysRouter.get(
     res.status(200).json({
       summary: { ...summary, generatedAt: new Date().toISOString() },
     });
+  }),
+);
+
+ownerSurveysRouter.post(
+  '/:id/close',
+  asyncHandler(async (req, res) => {
+    const existing = await findOwnedSurvey(req, res);
+    if (!existing) return;
+
+    const closed = await closeSurveyIfPublished(prisma, {
+      surveyId: existing.id,
+      ownerId: req.user.id,
+    });
+    if (!closed) {
+      res
+        .status(409)
+        .json(errorBody('INVALID_STATE_TRANSITION', 'Survey is already closed or not published'));
+      return;
+    }
+
+    const survey = await prisma.survey.findUnique({
+      where: { id: existing.id },
+      select: {
+        id: true,
+        status: true,
+        publishedAt: true,
+        closedAt: true,
+      },
+    });
+    res.status(200).json({ survey });
   }),
 );
 

@@ -5,19 +5,22 @@
  *
  *   From \ To   draft               published                    closed
  *   draft       - (rejected)        allowed (owner only)         rejected
- *   published   rejected            rejected (already published) rejected (Sprint 2)
+ *   published   rejected            rejected (already published) allowed (F-08)
  *   closed      rejected            rejected                     rejected
  *
- * Only draft -> published is allowed; every other pair is rejected with
- * INVALID_STATE_TRANSITION. canModifyStructure(status) (BR-04) is true only
- * for "draft". publishSurvey re-validates the definition with the F-02
- * validator (BR-05, defence in depth) before allowing the transition.
+ * The allowed transitions are draft -> published and published -> closed.
+ * canModifyStructure(status) (BR-04) is true only for "draft".
+ * publishSurvey re-validates the definition with the F-02 validator (BR-05,
+ * defence in depth) before allowing publication.
  */
 
 import { validateSurveyInput } from './survey.js';
 
 export function canTransition(fromStatus, toStatus) {
-  return fromStatus === 'draft' && toStatus === 'published';
+  return (
+    (fromStatus === 'draft' && toStatus === 'published') ||
+    (fromStatus === 'published' && toStatus === 'closed')
+  );
 }
 
 export function canModifyStructure(status) {

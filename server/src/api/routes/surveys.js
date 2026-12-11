@@ -5,6 +5,8 @@ import {
   createResponseWithAnswers,
   findResponseBySurveyAndRespondent,
   DuplicateResponseError,
+  SurveyNotFoundError,
+  SurveyNotOpenError,
 } from '../../persistence/responses.js';
 import { validateResponse } from '../../domain/response.js';
 import { asyncHandler, errorBody } from '../errors.js';
@@ -122,6 +124,14 @@ surveysRouter.post(
     } catch (err) {
       if (err instanceof DuplicateResponseError || err.code === 'DUPLICATE_RESPONSE') {
         res.status(409).json(errorBody('DUPLICATE_RESPONSE', 'You have already submitted a response to this survey'));
+        return;
+      }
+      if (err instanceof SurveyNotOpenError || err.code === 'SURVEY_NOT_OPEN') {
+        res.status(409).json(errorBody('SURVEY_NOT_OPEN', 'Survey is not open for responses'));
+        return;
+      }
+      if (err instanceof SurveyNotFoundError || err.code === 'NOT_FOUND') {
+        res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
         return;
       }
       throw err;

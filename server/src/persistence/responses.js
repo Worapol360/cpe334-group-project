@@ -13,9 +13,34 @@ export class DuplicateResponseError extends Error {
   }
 }
 
+export class SurveyNotFoundError extends Error {
+  constructor(message = 'Survey not found') {
+    super(message);
+    this.name = 'SurveyNotFoundError';
+    this.code = 'NOT_FOUND';
+  }
+}
+
+export class SurveyNotOpenError extends Error {
+  constructor(message = 'Survey is not open for responses') {
+    super(message);
+    this.name = 'SurveyNotOpenError';
+    this.code = 'SURVEY_NOT_OPEN';
+  }
+}
+
 export async function createResponseWithAnswers(prisma, { surveyId, respondentId, answers }) {
   try {
     return await prisma.$transaction(async (tx) => {
+      const [survey] = await tx.$queryRaw`
+        SELECT status
+        FROM surveys
+        WHERE id = ${surveyId}
+        FOR UPDATE
+      `;
+      if (!survey) throw new SurveyNotFoundError();
+      if (survey.status !== 'published') throw new SurveyNotOpenError();
+
       // 1. Create response record (UNIQUE(survey_id, respondent_id) enforced by DB)
       const response = await tx.response.create({
         data: {
