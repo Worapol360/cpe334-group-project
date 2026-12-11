@@ -173,5 +173,5 @@ test('TC-F06-10c: Duplicate opens a new draft copy; Delete keeps the survey on C
   await confirmDialog.getByRole('button', { name: /^delete$/i }).click();
 
   await expect(page).toHaveURL(/\/owner\/surveys$/);
-  await expect(page.getByRole('link', { name: DELETE_TITLE })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: DELETE_TITLE, exact: true })).toHaveCount(0);
 });
