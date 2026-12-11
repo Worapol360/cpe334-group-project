@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
 import SurveyForm from '../components/SurveyForm.jsx';
+import EligibilityEditor from '../components/EligibilityEditor.jsx';
 import { api, ApiError } from '../api.js';
 
 function toFormQuestions(survey) {
@@ -123,6 +124,11 @@ export default function EditSurvey() {
 
         {!loading && !notFound && !loadError && survey && (
           <div>
+            <EligibilityEditor
+              surveyId={id}
+              initialEligibility={survey.eligibility}
+              locked={survey.status !== 'draft'}
+            />
             <div>
               {conflict && (
                 <div

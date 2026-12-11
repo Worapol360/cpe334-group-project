@@ -146,6 +146,11 @@ Success `200`:
 
 Errors: 401, 403, 404.
 
+### GET /api/owner/surveys/respondents
+
+Owner-only account options for the eligibility picker. Success `200`:
+`{ "respondents": [{ "id": 4, "displayName": "Student One", "email": "respondent1@example.test" }] }`.
+
 ### PUT /api/owner/surveys/{id}/eligibility
 
 ```json
@@ -155,6 +160,8 @@ Errors: 401, 403, 404.
 | Method & path | Auth | Success | Errors |
 |---|---|---|---|
 | `PUT /api/owner/surveys/{id}/eligibility` | owner (own, **`draft`**) | 200 `{eligibility}` (stored in one transaction with status guard) | 401; 403; 404; 409 `INVALID_STATE_TRANSITION` (published/closed — D-14); 422 `VALIDATION_ERROR` with `fields[]` for: unknown id, non-`respondent` role id, duplicate id, non-numeric id, `mode='selected'` with 0 or > 200 ids (D-13, D-16) |
+
+`GET /api/owner/surveys/{id}` also returns `survey.eligibility` as `{ mode, respondentIds }`. F-06 duplicate creates a draft with the default `{ mode: "all", respondentIds: [] }`.
 
 ### Behaviour changes to existing respondent endpoints
 

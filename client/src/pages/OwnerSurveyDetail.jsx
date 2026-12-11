@@ -41,7 +41,7 @@ export default function OwnerSurveyDetail() {
     setCloseError(null);
     try {
       const data = await api(`/api/owner/surveys/${id}/close`, { method: 'POST' });
-      setSurvey(data?.survey || null);
+      setSurvey((previous) => ({ ...previous, ...(data?.survey || {}) }));
       setCloseConfirmOpen(false);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -148,6 +148,11 @@ export default function OwnerSurveyDetail() {
                 <div style={{ fontSize: '0.85rem', color: '#9ca3af' }}>
                   <span>
                     Created on {new Date(survey.createdAt).toLocaleDateString()} · Mode: {survey.mode}
+                  </span>
+                  <span data-testid="eligibility-summary" style={{ display: 'block' }}>
+                    {survey.eligibility?.mode === 'selected'
+                      ? `Selected: ${survey.eligibility.respondentIds.length} respondents`
+                      : 'All respondents'}
                   </span>
                   {survey.closedAt && (
                     <span data-testid="survey-closed-at" style={{ display: 'block' }}>

@@ -1,9 +1,10 @@
 /**
- * Responses persistence layer (F-04)
+ * Responses persistence layer (F-04, F-09)
  *
  * Implements atomic transactional creation of responses with answers,
  * and scoped response queries.
  */
+import { isRespondentEligible } from '../domain/survey.js';
 
 export class DuplicateResponseError extends Error {
   constructor(message = 'Duplicate response') {
@@ -29,17 +30,65 @@ export class SurveyNotOpenError extends Error {
   }
 }
 
-export async function createResponseWithAnswers(prisma, { surveyId, respondentId, answers }) {
+export class ResponseValidationError extends Error {
+  constructor(fields) {
+    super('Validation failed');
+    this.name = 'ResponseValidationError';
+    this.code = 'VALIDATION_ERROR';
+    this.fields = fields;
+  }
+}
+
+export async function createResponseWithAnswers(
+  prisma,
+  { surveyId, respondentId, validateAnswers },
+) {
   try {
     return await prisma.$transaction(async (tx) => {
       const [survey] = await tx.$queryRaw`
-        SELECT status
+        SELECT id, status, eligibility_mode
         FROM surveys
         WHERE id = ${surveyId}
         FOR UPDATE
       `;
       if (!survey) throw new SurveyNotFoundError();
+
+      let eligibleRespondentIds = [];
+      if (survey.eligibility_mode === 'selected') {
+        const eligibility = await tx.surveyEligibility.findMany({
+          where: { surveyId, respondentId },
+          select: { respondentId: true },
+        });
+        eligibleRespondentIds = eligibility.map((entry) => entry.respondentId);
+      }
+      if (!isRespondentEligible(
+        { mode: survey.eligibility_mode, respondentIds: eligibleRespondentIds },
+        respondentId,
+      )) {
+        throw new SurveyNotFoundError();
+      }
       if (survey.status !== 'published') throw new SurveyNotOpenError();
+
+      const existing = await tx.response.findUnique({
+        where: { surveyId_respondentId: { surveyId, respondentId } },
+      });
+      if (existing) {
+        throw new DuplicateResponseError(
+          'You have already submitted a response to this survey',
+        );
+      }
+
+      const surveyWithQuestions = await tx.survey.findUnique({
+        where: { id: surveyId },
+        include: {
+          questions: {
+            orderBy: { position: 'asc' },
+            include: { options: { orderBy: { position: 'asc' } } },
+          },
+        },
+      });
+      const validation = validateAnswers(surveyWithQuestions);
+      if (!validation.valid) throw new ResponseValidationError(validation.fields);
 
       // 1. Create response record (UNIQUE(survey_id, respondent_id) enforced by DB)
       const response = await tx.response.create({
@@ -50,7 +99,7 @@ export async function createResponseWithAnswers(prisma, { surveyId, respondentId
       });
 
       // 2. Insert answer rows atomically
-      for (const ans of answers) {
+      for (const ans of validation.answers) {
         const created = await tx.answer.create({
           data: {
             responseId: response.id,
