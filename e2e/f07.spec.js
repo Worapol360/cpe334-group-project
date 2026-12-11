@@ -165,6 +165,7 @@ test('TC-F07-12c: owner summary shows multi_select count/percent rows, a free_te
 }) => {
   const surveyId = await createAndPublishNewTypeSurvey(page, 'F-07 E2E Summary Fixture');
   const ownerRes = await page.request.get(`/api/owner/surveys/${surveyId}`);
+  expect(ownerRes.status()).toBe(200);
   const questions = (await ownerRes.json()).survey.questions;
   const freeQuestion = questions.find((q) => q.type === 'free_text');
   const multiQuestion = questions.find((q) => q.type === 'multi_select');

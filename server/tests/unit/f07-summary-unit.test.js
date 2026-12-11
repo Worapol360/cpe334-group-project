@@ -68,6 +68,18 @@ function freeTextQuestion(summary) {
   return question;
 }
 
+function collectKeyEntries(node, entries = []) {
+  if (Array.isArray(node)) {
+    for (const item of node) collectKeyEntries(item, entries);
+  } else if (node !== null && typeof node === 'object') {
+    for (const [key, value] of Object.entries(node)) {
+      entries.push([key, value]);
+      collectKeyEntries(value, entries);
+    }
+  }
+  return entries;
+}
+
 describe('F-07 summary extension unit tests (aggregate over multi_select and free_text)', () => {
   it('TC-F07-16 (multi_select): counts 2/1/0 over responseCount 3 -> percents 66.7/33.3/0.0 (1 decimal, denominator = responseCount)', () => {
     const summary = aggregate(FIXTURE_SURVEY, FIXTURE_RESPONSES);
@@ -125,16 +137,31 @@ describe('F-07 summary extension unit tests (aggregate over multi_select and fre
     for (const phrase of ANSWER_PHRASES) {
       expect(serialized).not.toContain(phrase);
     }
-    for (const identifier of ['respondent', '@example.test', '701', '702', '703']) {
+    for (const identifier of ['respondent', '@example.test']) {
       expect(serialized).not.toContain(identifier);
+    }
+
+    // Recursive key scan: no raw-answer containers anywhere in the output,
+    // and every `text` key must carry a survey question text, never a
+    // respondent answer.
+    const questionTexts = new Set(FIXTURE_SURVEY.questions.map((q) => q.text));
+    for (const [key, value] of collectKeyEntries(summary)) {
+      expect(['answers', 'texts']).not.toContain(key);
+      if (key === 'text') {
+        expect(questionTexts.has(value)).toBe(true);
+      }
     }
   });
 
   it('TC-F07-16 (grouped counts): the persistence-shaped counts input produces the same numbers as the array input', () => {
     const grouped = {
       responseCount: 3,
-      // multi_select answer rows also land in counts (first selection kept in option_id)
-      counts: [{ questionId: MULTI_ID, optionId: GIT, ratingValue: null, count: 1 }],
+      // multi_select answer rows also land in counts (first selection kept in option_id):
+      // the array input above reduces to Git 2 / Testing 1 here.
+      counts: [
+        { questionId: MULTI_ID, optionId: GIT, ratingValue: null, count: 2 },
+        { questionId: MULTI_ID, optionId: TESTING, ratingValue: null, count: 1 },
+      ],
       freeTextCounts: [
         { questionId: FREE_TEXT_ID, count: 1 },
         { questionId: FREE_TEXT_ID, count: 1 },
