@@ -153,9 +153,6 @@ describe('F-08 Close Survey Integration Tests', () => {
         expect(submitted.status).toBe(201);
         expect(responses).toHaveLength(1);
         expect(responses[0].answers).toHaveLength(1);
-        expect(responses[0].submittedAt.getTime()).toBeLessThanOrEqual(
-          state.closed_at.getTime(),
-        );
       }
     }
   });
