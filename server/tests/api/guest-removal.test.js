@@ -35,7 +35,7 @@ afterAll(async () => {
 });
 
 describe('Guest preview and password fallback removal (PR #81)', () => {
-  it('TC-PR81-01: POST /api/auth/guest with X-Dev-Client: 1 -> 404, no guest user and no session row', async () => {
+  it('TC-INT-10: POST /api/auth/guest with X-Dev-Client: 1 -> 404, no guest user and no session row', async () => {
     const usersBefore = await prisma.user.count();
     const sessionsBefore = await prisma.session.count();
 
@@ -53,7 +53,7 @@ describe('Guest preview and password fallback removal (PR #81)', () => {
     ).toBeNull();
   });
 
-  it('TC-PR81-02: GET /api/surveys/{id} without a session but with X-Dev-Client: 1 -> 401, not 200', async () => {
+  it('TC-INT-11: GET /api/surveys/{id} without a session but with X-Dev-Client: 1 -> 401, not 200', async () => {
     const survey = await getPublishedSurvey();
 
     const res = await request(app)
@@ -65,7 +65,7 @@ describe('Guest preview and password fallback removal (PR #81)', () => {
     expect(res.body.survey).toBeUndefined();
   });
 
-  it('TC-PR81-03: a non-bcrypt passwordHash cannot log in with the seed password -> 401 and no session row', async () => {
+  it('TC-INT-12: a non-bcrypt passwordHash cannot log in with the seed password -> 401 and no session row', async () => {
     const email = 'legacy-hash@example.test';
     const user = await prisma.user.create({
       data: {
@@ -88,7 +88,7 @@ describe('Guest preview and password fallback removal (PR #81)', () => {
     expect(sessions).toHaveLength(0);
   });
 
-  it('TC-PR81-04 (sanity): unauthenticated GET /api/surveys/{id} without the header -> 401; a Respondent session -> 200', async () => {
+  it('TC-INT-13 (sanity): unauthenticated GET /api/surveys/{id} without the header -> 401; a Respondent session -> 200', async () => {
     const survey = await getPublishedSurvey();
 
     const anonymous = await request(app).get(`/api/surveys/${survey.id}`);
