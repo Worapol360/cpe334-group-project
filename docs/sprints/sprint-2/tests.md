@@ -7,7 +7,7 @@
 | Date | 2026-12-11 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
-| Related | `feature-specs.md`, `api-spec.md`, `ui-spec.md` (this folder); `../sprint-1/tests.md` (Sprint 1 STS + Product DoD, unchanged) |
+| Related | `feature-specs.md`, `api-spec.md`, `ui-spec.md` (this folder); `../sprint-1/tests.md` (Sprint 1 STS + Product DoD; TC-F03-04 expectation updated per F-08) |
 
 Feature-level test specifications (STS) are in §5, system-level tests in §3, the Sprint 2 Definition of Done in §4 and the **Consistency check** in §6. Sprint 1 test coverage remains unchanged except for the TC-F03-04 transition expectation revised by F-08 (CHG-05); every Sprint 2 feature names its protecting Sprint 1 tests. PR #81 registers four Sprint 1 F-01 regression tests (TC-INT-10..13, §3) bound to Sprint 1 ACs.
 
