@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.1 |
-| Date | 2026-12-09 |
+| Version | v0.2 |
+| Date | 2026-12-11 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `feature-specs.md`, `api-spec.md`, `ui-spec.md` (this folder); `../sprint-1/tests.md` (Sprint 1 STS + Product DoD, unchanged) |
@@ -25,14 +25,14 @@ Feature-level test specifications (STS) are in §5, system-level tests in §3, t
 
 | Feature | AC | Tests |
 |---|---|---|
-| F-06 | 10 | 11 |
-| F-07 | 12 | 13 |
+| F-06 | 10 | 12 |
+| F-07 | 12 | 17 |
 | F-08 | 9 | 11 |
 | F-09 | 9 | 12 |
 | F-10 | 10 | 13 |
 | F-11 | 9 | 11 |
 | System (Sprint 2 extension of TEST-01) | – | 5 |
-| **Total** | **59** | **76** |
+| **Total** | **59** | **81** |
 
 ## 3. System-level tests (Sprint 2)
 
@@ -77,6 +77,7 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F06-09 | 09 | Integration | fault injected on 2nd question re-insert | PUT | safe error envelope; original structure intact (rollback) |
 | TC-F06-10 | 10 | E2E | owner draft in UI | edit/save invalid form/delete with confirm/duplicate | states render, inline errors, redirect and list update |
 | TC-F06-11 | 02, 07 | API/DB | draft; publish and delete sent in parallel | race | exactly one succeeds, loser 409; no partial rows |
+| TC-F06-12 | 01 | API/DB | owner draft; PUT body also carries another owner's `ownerId`, `status:"published"`, `mode:"anonymous"` and `role:"admin"` | `PUT /api/owner/surveys/{id}` | 200 with the edit applied; ownerId/status/mode/publishedAt and user roles unchanged in the DB |
 
 ### F-07 Additional question types
 | Test | AC | Level | Precondition / input | Action | Expected result |
@@ -94,6 +95,10 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F07-11 | 11 | API | create body with `mode:"anonymous"`, `status:"published"` | create | ignored; stored `identified` + `draft` |
 | TC-F07-12 | 12 | E2E | owner form, respondent answer form, summary | interact with new types | selector offers 4 types; textarea/checkboxes with inline errors; summary rows + count; states present |
 | TC-F07-13 | 03, 05 | Unit | `validateResponse` with free_text/multi_select shapes incl. trimming, duplicate ids, foreign ids | validate | accept/reject per D-05/D-06 |
+| TC-F07-14 | 06 | API/DB | published multi_select (default `minSelections=1`); submit `optionIds: []` | submit | 422 `VALIDATION_ERROR` with `fields[]`; zero rows stored |
+| TC-F07-15 | 06 | API/DB | published survey with two multi_select questions plus a second survey; submit an option of the other question and an option of the other survey | submit | 422 each with `fields[]` naming `optionIds`; zero rows each; a valid selection still 201 |
+| TC-F07-16 | 09, 10 | Unit | `aggregate()` over multi_select counts 2/1/0, overlapping selections, zero responses, free_text answers and the grouped-counts input shape | evaluate | percents 66.7/33.3/0.0 (1 decimal, need not sum to 100), 0% when empty; free_text `answerCount` only, no answer text or respondent data in the output |
+| TC-F07-17 | 01, 02, 03 | Integration | scratch DB from `DATABASE_URL_TEST`; migrations 001/002/004/005, Sprint 1 rows (user, survey, single_choice+rating questions, response, 2 answers) | apply `006_question_types`, then insert `free_text`/`multi_select` question rows and a two-values-set answer row | migration applies without error; every pre-existing row unchanged; widened `questions_type_check` accepts new types; `answers_value_check` accepts old rows and rejects the two-values row |
 
 ### F-08 Close survey
 | Test | AC | Level | Precondition / input | Action | Expected result |
@@ -164,7 +169,7 @@ Each test links to its AC (`feature-specs.md`).
 
 | AC | Planned TC(s) |
 |---|---|
-| AC-F06-01 | TC-F06-01, TC-F06-02 |
+| AC-F06-01 | TC-F06-01, TC-F06-02, TC-F06-12 |
 | AC-F06-02 | TC-F06-03, TC-F06-11 |
 | AC-F06-03 | TC-F06-03 |
 | AC-F06-04 | TC-F06-04 |
@@ -174,16 +179,16 @@ Each test links to its AC (`feature-specs.md`).
 | AC-F06-08 | TC-F06-02, TC-F06-08 |
 | AC-F06-09 | TC-F06-09 |
 | AC-F06-10 | TC-F06-10 |
-| AC-F07-01 | TC-F07-01 |
-| AC-F07-02 | TC-F07-02 |
-| AC-F07-03 | TC-F07-03, TC-F07-13 |
+| AC-F07-01 | TC-F07-01, TC-F07-17 |
+| AC-F07-02 | TC-F07-02, TC-F07-17 |
+| AC-F07-03 | TC-F07-03, TC-F07-13, TC-F07-17 |
 | AC-F07-04 | TC-F07-04 |
 | AC-F07-05 | TC-F07-05, TC-F07-13 |
-| AC-F07-06 | TC-F07-06 |
+| AC-F07-06 | TC-F07-06, TC-F07-14, TC-F07-15 |
 | AC-F07-07 | TC-F07-07 |
 | AC-F07-08 | TC-F07-08 |
-| AC-F07-09 | TC-F07-09 |
-| AC-F07-10 | TC-F07-10 |
+| AC-F07-09 | TC-F07-09, TC-F07-16 |
+| AC-F07-10 | TC-F07-10, TC-F07-16 |
 | AC-F07-11 | TC-F07-11 |
 | AC-F07-12 | TC-F07-12 |
 | AC-F08-01 | TC-F08-01, TC-F08-10 |
@@ -228,14 +233,14 @@ Counts per feature (AC / TC) and coverage:
 
 | Feature | AC | TC | AC covered by ≥1 TC | TC bound to valid AC | Gaps |
 |---|---|---|---|---|---|
-| F-06 | 10 | 11 | 10/10 | 11/11 | none |
-| F-07 | 12 | 13 | 12/12 | 13/13 | none |
+| F-06 | 10 | 12 | 10/10 | 12/12 | none |
+| F-07 | 12 | 17 | 12/12 | 17/17 | none |
 | F-08 | 9 | 11 | 9/9 | 11/11 | none |
 | F-09 | 9 | 12 | 9/9 | 12/12 | none |
 | F-10 | 10 | 13 | 10/10 | 13/13 | none |
 | F-11 | 9 | 11 | 9/9 | 11/11 | none |
 | System | – | 5 | – | 5/5 (TC-INT-08 → AC-F06-01, AC-F07-05, AC-F08-01, AC-F09-05, AC-F10-03, AC-F11-07; TC-INT-09 → AC-F06-04/05, AC-F08-04, AC-F09-08, AC-F10-05, AC-F11-04/08; TC-E2E-06 → AC-F06-10, AC-F08-09, AC-F09-09; TC-E2E-07 → AC-F07-12, AC-F10-10, AC-F11-09; TC-MAN-03 → AC-F06-10, AC-F07-12, AC-F08-09, AC-F09-09, AC-F10-10, AC-F11-09) | none |
-| **Total** | **59** | **76** | **59/59** | **76/76** | **none** |
+| **Total** | **59** | **81** | **59/59** | **81/81** | **none** |
 
 Gaps found and fixed while writing this file: none outstanding — every AC was assigned ≥ 1 TC and every TC was assigned AC IDs that exist in `feature-specs.md`; no orphan TCs remain (the AC↔TC table above is the authoritative mapping).
 
@@ -252,3 +257,4 @@ Eligibility cap of 200 ids (D-13, confirmed); no eligibility import/CSV; raw vie
 | Version | Date | Change | Reason |
 |---|---|---|---|
 | v0.1 | 2026-12-09 | Initial Sprint 2 test specification: 59 AC / 76 TC, system tests TC-INT-08..09, TC-E2E-06..07, TC-MAN-03, Consistency check | Issue #74 |
+| v0.2 | 2026-12-11 | Added TC-F06-12 (PUT ignores client-sent owner/status/role), TC-F07-14/15 (empty and foreign multi_select selections), TC-F07-16 (aggregate unit), TC-F07-17 (migration 006 on Sprint 1 data): 59 AC / 81 TC, counts and consistency check updated | Issue #81 |
