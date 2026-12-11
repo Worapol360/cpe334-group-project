@@ -296,6 +296,7 @@ Example: `api-spec.md` §F-08.
 ### Validation, boundaries, permissions, concurrency
 * Transition boundary: exactly `published → closed`; `>=` style guards are not needed — the conditional `UPDATE … WHERE id = ? AND status = 'published'` returning 0 rows ⇒ 409 (D-10).
 * Concurrency: two simultaneous closes → one 200, one 409, single `closed_at` value. Submit racing close → the submit transaction re-reads status; if it sees `closed`, it aborts with 409 and writes nothing (D-12).
+* Performance/concurrency: submission intentionally locks the survey row with `SELECT … FOR UPDATE`, serializing submissions for that survey so a concurrent close cannot let a response through after `closed_at` is set. This queues same-survey submissions behind one another.
 * Existing data: no rows are deleted or modified except `surveys.status/closed_at`; `responses`/`answers` untouched (NFR-05 inverse: close is not destructive).
 
 ### Acceptance criteria

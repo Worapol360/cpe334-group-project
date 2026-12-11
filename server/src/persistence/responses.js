@@ -45,6 +45,8 @@ export async function createResponseWithAnswers(
 ) {
   try {
     return await prisma.$transaction(async (tx) => {
+      // Intentional row lock: submissions serialize with close, so none can pass the published
+      // check after close commits; concurrent submissions for this survey queue here.
       const [survey] = await tx.$queryRaw`
         SELECT id, status, eligibility_mode
         FROM surveys
