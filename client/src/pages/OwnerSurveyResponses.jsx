@@ -31,7 +31,7 @@ function describeError(error) {
   return { retryable: false, message: error.message || 'Failed to load raw responses' };
 }
 
-function formatSubmittedAt(value) {
+export function formatSubmittedAt(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   const pad = (part) => String(part).padStart(2, '0');
