@@ -92,7 +92,6 @@ test('TC-F11-09: respondent retries history error, paginates 21 rows, opens deta
   let failHistory = true;
   await page.route('**/api/responses*', async (route) => {
     if (route.request().method() === 'GET' && failHistory) {
-      failHistory = false;
       await route.fulfill({
         status: 500,
         contentType: 'application/json',
@@ -105,6 +104,7 @@ test('TC-F11-09: respondent retries history error, paginates 21 rows, opens deta
 
   await page.goto('/responses');
   await expect(page.getByTestId('hist-error')).toBeVisible();
+  failHistory = false;
   await page.getByTestId('hist-retry').click();
 
   await expect(page.getByTestId('hist-page')).toContainText('Page 1 of 2');
