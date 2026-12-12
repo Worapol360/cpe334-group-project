@@ -157,7 +157,9 @@ test('TC-F10-10: owner opens raw responses, retries an error, paginates, and see
   await expect(page.getByTestId('raw-total')).toContainText('21 responses');
   await expect(page.getByTestId(`raw-respondent-${newestResponseId}`)).toBeVisible();
   await expect(page.getByText('F-10 E2E Respondent 21')).toBeVisible();
-  await expect(page.getByText('Which lab should we improve?')).toBeVisible();
+  await expect(
+    page.getByTestId(`raw-respondent-${newestResponseId}`).getByText('Which lab should we improve?'),
+  ).toBeVisible();
 
   await page.getByTestId('raw-next').click();
   await expect(page.getByTestId('raw-page')).toContainText('Page 2 of 2');
