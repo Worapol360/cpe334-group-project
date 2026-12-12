@@ -128,9 +128,15 @@ test('TC-F10-10: owner opens raw responses, retries an error, paginates, and see
   await expect(viewerLink).toBeVisible();
 
   let calls = 0;
+  let failResponses = true;
   await page.route(`**/api/owner/surveys/${survey.id}/responses*`, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+
     calls += 1;
-    if (calls === 1) {
+    if (failResponses) {
       await route.fulfill({
         status: 500,
         contentType: 'application/json',
@@ -144,6 +150,7 @@ test('TC-F10-10: owner opens raw responses, retries an error, paginates, and see
   await viewerLink.click();
   await expect(page).toHaveURL(`/owner/surveys/${survey.id}/responses`);
   await expect(page.getByTestId('raw-error')).toBeVisible();
+  failResponses = false;
   await page.getByTestId('raw-retry').click();
 
   await expect(page.getByTestId('raw-page')).toContainText('Page 1 of 2');
