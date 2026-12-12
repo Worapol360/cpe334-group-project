@@ -4,9 +4,10 @@ import { expect, test } from '@playwright/test';
 
 const SEED_PASSWORD = process.env.SEED_PASSWORD || 'change-me';
 const OWNER_EMAIL = 'owner1@example.test';
-const RESPONDENT1_EMAIL = 'respondent1@example.test';
 const RESPONDENT2_EMAIL = 'respondent2@example.test';
 const EMPTY_RESPONDENT_EMAIL = 'f11-empty@example.test';
+const HISTORY_RESPONDENT_EMAIL = 'f11-history@example.test';
+const SINGLE_RESPONDENT_EMAIL = 'f11-single@example.test';
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const harnessPath = path.join(rootDir, 'server', 'tests', 'harness', 'db.js');
 
@@ -27,18 +28,35 @@ test.beforeAll(async () => {
   const harness = await import(pathToFileURL(harnessPath).href);
   const { prisma } = harness;
   const owner = await prisma.user.findUnique({ where: { email: OWNER_EMAIL } });
-  const respondent1 = await prisma.user.findUnique({ where: { email: RESPONDENT1_EMAIL } });
   const respondent2 = await prisma.user.findUnique({ where: { email: RESPONDENT2_EMAIL } });
-  if (!owner || !respondent1 || !respondent2) throw new Error('seeded F-11 users not found');
+  if (!owner || !respondent2) throw new Error('seeded F-11 users not found');
 
-  await prisma.user.create({
-    data: {
-      email: EMPTY_RESPONDENT_EMAIL,
-      displayName: 'F-11 Empty Respondent',
-      role: 'respondent',
-      passwordHash: respondent2.passwordHash,
-    },
-  });
+  const [, historyRespondent, singleRespondent] = await Promise.all([
+    prisma.user.create({
+      data: {
+        email: EMPTY_RESPONDENT_EMAIL,
+        displayName: 'F-11 Empty Respondent',
+        role: 'respondent',
+        passwordHash: respondent2.passwordHash,
+      },
+    }),
+    prisma.user.create({
+      data: {
+        email: HISTORY_RESPONDENT_EMAIL,
+        displayName: 'F-11 History Respondent',
+        role: 'respondent',
+        passwordHash: respondent2.passwordHash,
+      },
+    }),
+    prisma.user.create({
+      data: {
+        email: SINGLE_RESPONDENT_EMAIL,
+        displayName: 'F-11 Single-response Respondent',
+        role: 'respondent',
+        passwordHash: respondent2.passwordHash,
+      },
+    }),
+  ]);
 
   const fixtures = await Promise.all(
     Array.from({ length: 22 }, (_, index) =>
@@ -58,7 +76,7 @@ test.beforeAll(async () => {
   await prisma.response.createMany({
     data: fixtures.map((survey, index) => ({
       surveyId: survey.id,
-      respondentId: index < 21 ? respondent1.id : respondent2.id,
+      respondentId: index < 21 ? historyRespondent.id : singleRespondent.id,
       submittedAt: new Date(start + index * 60_000),
     })),
   });
@@ -67,10 +85,10 @@ test.beforeAll(async () => {
     include: { survey: true },
     orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
   });
-  const newestOwnRow = rows.find((row) => row.respondentId === respondent1.id);
+  const newestOwnRow = rows.find((row) => row.respondentId === historyRespondent.id);
   newestResponseId = newestOwnRow.id;
   newestSurveyTitle = newestOwnRow.survey.title;
-  const singleRow = rows.find((row) => row.respondentId === respondent2.id);
+  const singleRow = rows.find((row) => row.respondentId === singleRespondent.id);
   singleResponseId = singleRow.id;
   singleSurveyTitle = singleRow.survey.title;
 });
@@ -87,7 +105,7 @@ test('TC-F11-09: respondent retries history error, paginates 21 rows, opens deta
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await loginAs(page, RESPONDENT1_EMAIL);
+  await loginAs(page, HISTORY_RESPONDENT_EMAIL);
 
   let failHistory = true;
   await page.route('**/api/responses*', async (route) => {
@@ -125,7 +143,7 @@ test('TC-F11-09: respondent retries history error, paginates 21 rows, opens deta
 
   await page.getByRole('button', { name: 'Logout' }).click();
   await expect(page).toHaveURL(/\/login/);
-  await loginAs(page, RESPONDENT2_EMAIL);
+  await loginAs(page, SINGLE_RESPONDENT_EMAIL);
   await page.goto('/responses');
   await expect(page.getByTestId(`hist-item-${singleResponseId}`)).toContainText(singleSurveyTitle);
   expect(await page.locator('[data-testid^="hist-item-"]').count()).toBe(1);
