@@ -97,6 +97,7 @@ export async function createResponseWithAnswers(
         data: {
           surveyId,
           respondentId,
+          submittedAt: new Date(),
         },
       });
 
@@ -137,22 +138,48 @@ export async function createResponseWithAnswers(
   }
 }
 
-export async function findResponseById(prisma, id) {
+export async function findResponseHistoryPage(prisma, { respondentId, skip, take }) {
+  const where = { respondentId };
+  const total = await prisma.response.count({ where });
+  if (skip >= total) return { total, rows: [] };
+
+  const rows = await prisma.response.findMany({
+    where,
+    orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+    skip,
+    take,
+    select: {
+      id: true,
+      respondentId: true,
+      surveyId: true,
+      submittedAt: true,
+      survey: { select: { title: true } },
+    },
+  });
+  return { total, rows };
+}
+
+export async function findResponseForRespondent(prisma, id, respondentId) {
   return prisma.response.findUnique({
-    where: { id },
-    include: {
+    where: { id, respondentId },
+    select: {
+      id: true,
+      surveyId: true,
+      submittedAt: true,
       survey: {
         select: {
-          id: true,
           title: true,
         },
       },
       answers: {
         orderBy: { questionId: 'asc' },
-        include: {
+        select: {
+          questionId: true,
+          optionId: true,
+          ratingValue: true,
+          textValue: true,
           question: {
             select: {
-              id: true,
               text: true,
               type: true,
             },
@@ -164,12 +191,22 @@ export async function findResponseById(prisma, id) {
             },
           },
           answerOptions: {
-            select: { optionId: true },
+            select: {
+              optionId: true,
+              option: { select: { label: true } },
+            },
             orderBy: { optionId: 'asc' },
           },
         },
       },
     },
+  });
+}
+
+export async function responseExists(prisma, id) {
+  return prisma.response.findUnique({
+    where: { id },
+    select: { id: true },
   });
 }
 

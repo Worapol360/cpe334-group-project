@@ -23,6 +23,23 @@
 const FREE_TEXT_MAX = 1000;
 const SELECTIONS_MIN = 1;
 
+export function projectResponseHistory({ rows, respondentId }) {
+  return rows
+    .filter((row) => row.respondentId === respondentId)
+    .slice()
+    .sort((left, right) => {
+      const bySubmittedAt =
+        new Date(right.submittedAt).getTime() - new Date(left.submittedAt).getTime();
+      return bySubmittedAt || right.id - left.id;
+    })
+    .map((row) => ({
+      responseId: row.id,
+      surveyId: row.surveyId,
+      title: row.survey.title,
+      submittedAt: new Date(row.submittedAt).toISOString(),
+    }));
+}
+
 function registerIfClean(fields, prefix, answersByQuestionId, qId, value) {
   if (fields.length === 0 || !fields.some((f) => f.field.startsWith(prefix))) {
     answersByQuestionId.set(qId, value);
