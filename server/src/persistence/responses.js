@@ -97,6 +97,7 @@ export async function createResponseWithAnswers(
         data: {
           surveyId,
           respondentId,
+          submittedAt: new Date(),
         },
       });
 
