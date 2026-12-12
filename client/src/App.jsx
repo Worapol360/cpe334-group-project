@@ -10,6 +10,7 @@ import OwnerSurveySummary from './pages/OwnerSurveySummary.jsx';
 import OwnerSurveyResponses from './pages/OwnerSurveyResponses.jsx';
 import Surveys from './pages/Surveys.jsx';
 import SurveyDetail from './pages/SurveyDetail.jsx';
+import ResponseHistory from './pages/ResponseHistory.jsx';
 import ResponseDetail from './pages/ResponseDetail.jsx';
 import NotAllowed from './pages/NotAllowed.jsx';
 
@@ -130,6 +131,14 @@ export default function App() {
             element={
               <RequireAuth role="respondent">
                 <ResponseDetail />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/responses"
+            element={
+              <RequireAuth role="respondent">
+                <ResponseHistory />
               </RequireAuth>
             }
           />

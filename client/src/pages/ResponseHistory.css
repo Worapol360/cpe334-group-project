@@ -1,0 +1,149 @@
+.response-history {
+  max-width: 900px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+  overflow-wrap: anywhere;
+}
+
+.response-history h1 {
+  margin: 1.25rem 0;
+}
+
+.history-loading,
+.history-empty,
+.history-error {
+  padding: 1rem;
+  border-radius: 6px;
+}
+
+.history-loading {
+  color: #4b5563;
+}
+
+.history-skeletons {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.history-skeleton-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #f9fafb;
+}
+
+.history-skeleton-title,
+.history-skeleton-time {
+  display: block;
+  height: 0.9rem;
+  border-radius: 4px;
+  background: #e5e7eb;
+}
+
+.history-skeleton-title {
+  width: min(60%, 24rem);
+}
+
+.history-skeleton-time {
+  width: min(28%, 9rem);
+}
+
+.history-empty {
+  border: 1px dashed #d1d5db;
+  color: #4b5563;
+  text-align: center;
+  padding: 3rem 1rem;
+}
+
+.history-empty p {
+  margin: 0 0 0.75rem;
+}
+
+.history-error {
+  margin-bottom: 1rem;
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.history-error p {
+  margin: 0 0 0.75rem;
+}
+
+.history-error button,
+.history-pagination button {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid #2563eb;
+  border-radius: 5px;
+  background: #2563eb;
+  color: #fff;
+  cursor: pointer;
+}
+
+.history-pagination button:disabled {
+  border-color: #d1d5db;
+  background: #e5e7eb;
+  color: #6b7280;
+  cursor: not-allowed;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.history-title {
+  flex: 1 1 16rem;
+  min-width: 0;
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.history-submitted {
+  color: #6b7280;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.history-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+@media (max-width: 599px) {
+  .history-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .history-pagination {
+    justify-content: center;
+  }
+}

@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 
 export default function Navbar() {
@@ -17,6 +17,7 @@ export default function Navbar() {
       <span data-testid="navbar-current-user">
         {user.displayName} ({user.role})
       </span>
+      {user.role === 'respondent' && <Link to="/responses">My responses</Link>}
       <button type="button" onClick={onLogout}>
         Logout
       </button>
