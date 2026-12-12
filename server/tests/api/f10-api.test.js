@@ -11,6 +11,8 @@ const OWNER2 = 'owner2@example.test';
 const RESPONDENT1 = 'respondent1@example.test';
 const RESPONDENT2 = 'respondent2@example.test';
 
+// Sprint 1 F-05 privacy and aggregate regressions remain covered by
+// tests/api/f05-api.test.js (TC-F05-06/07/11); this suite adds raw access only.
 function cookieFrom(res) {
   const raw = res.headers['set-cookie'];
   return Array.isArray(raw) ? raw[0] : raw;
