@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.5 |
-| Date | 2026-12-11 |
+| Version | v0.6 |
+| Date | 2026-12-12 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `feature-specs.md`, `api-spec.md`, `ui-spec.md` (this folder); `../sprint-1/tests.md` (Sprint 1 STS + Product DoD; TC-F03-04 expectation updated per F-08) |
@@ -158,7 +158,7 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F10-05 | 05 | API | owner2 / respondent / none | GET | 404 / 403 / 401; no data |
 | TC-F10-06 | 06 | API | 21 responses: default, `limit=100`, `limit=101`, `page=999`, `page=0` | GET | 20 rows `total:21`; 21 rows; 422; empty list `total:21`; 422 |
 | TC-F10-07 | 07 | API/DB | free_text answer `"lab was useful"` | GET | value present verbatim in the row |
-| TC-F10-08 | 08 | API/DB | row with `mode != 'identified'` (direct insert) | GET | 409; no rows returned |
+| TC-F10-08 | 08 | API/DB | identified survey fixture; mock `prisma.survey.findUnique` to return `mode: 'anonymous'` for the target survey | GET | 409; no rows returned |
 | TC-F10-09 | 09 | API | survey with zero responses | GET | 200 `{responses:[], total:0}` |
 | TC-F10-10 | 10 | E2E | 21 responses; first summary/viewer call intercepted → 500 | open UI, paginate, Retry | table renders; "page 1 of 2"; loading/empty states; error + Retry recovers |
 | TC-F10-11 | 01, 04 | Unit | viewer policy predicate (ownership, status, mode) | evaluate | owner+published/closed+identified → allow; draft → deny; other owner → deny |
@@ -284,3 +284,4 @@ Eligibility cap of 200 ids (D-13, confirmed); no eligibility import/CSV; raw vie
 | v0.3 | 2026-12-11 | Registered PR #81 guest-removal regression tests as TC-INT-10..13 bound to Sprint 1 AC-F01-02/04/06/07 (formerly ad-hoc TC-PR81-01..04): 59 AC / 85 TC, counts and consistency check updated; known-limitations notes added | PR #81 review round 2 |
 | v0.4 | 2026-12-11 | Recorded F-08's changed expected result for Sprint 1 TC-F03-04: `published→closed` is now allowed; other transitions remain unchanged | CHG-05, issue #76 |
 | v0.5 | 2026-12-11 | Registered TC-F09-15 (owner-detail contract) and TC-F08-13/TC-F09-16 (migrations 007/008 on older data); updated AC mappings and counts to 59 AC / 91 TC | Issue #76 review |
+| v0.6 | 2026-12-12 | Corrected TC-F10-08 to simulate unsupported mode at the Prisma read boundary; direct insertion conflicts with the database `CHECK (mode='identified')` constraint | CHG-07, issue #77 |
