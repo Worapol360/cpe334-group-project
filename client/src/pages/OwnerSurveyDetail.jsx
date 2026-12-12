@@ -12,6 +12,9 @@ export default function OwnerSurveyDetail() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState(null);
+  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [closeError, setCloseError] = useState(null);
   const [duplicating, setDuplicating] = useState(false);
   const [duplicateError, setDuplicateError] = useState(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -30,6 +33,27 @@ export default function OwnerSurveyDetail() {
       setConfirmOpen(false);
     } finally {
       setPublishing(false);
+    }
+  }
+
+  async function handleClose() {
+    setClosing(true);
+    setCloseError(null);
+    try {
+      const data = await api(`/api/owner/surveys/${id}/close`, { method: 'POST' });
+      setSurvey((previous) => ({ ...previous, ...(data?.survey || {}) }));
+      setCloseConfirmOpen(false);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setCloseError('Survey is already closed or not published');
+      } else if (err instanceof ApiError && err.status === 404) {
+        setCloseError('Survey not found');
+      } else {
+        setCloseError(err instanceof ApiError ? err.message : 'Failed to close survey');
+      }
+      setCloseConfirmOpen(false);
+    } finally {
+      setClosing(false);
     }
   }
 
@@ -121,9 +145,21 @@ export default function OwnerSurveyDetail() {
                     {survey.description}
                   </p>
                 )}
-                <span style={{ fontSize: '0.85rem', color: '#9ca3af' }}>
-                  Created on {new Date(survey.createdAt).toLocaleDateString()} · Mode: {survey.mode}
-                </span>
+                <div style={{ fontSize: '0.85rem', color: '#9ca3af' }}>
+                  <span>
+                    Created on {new Date(survey.createdAt).toLocaleDateString()} · Mode: {survey.mode}
+                  </span>
+                  <span data-testid="eligibility-summary" style={{ display: 'block' }}>
+                    {survey.eligibility?.mode === 'selected'
+                      ? `Selected: ${survey.eligibility.respondentIds.length} respondents`
+                      : 'All respondents'}
+                  </span>
+                  {survey.closedAt && (
+                    <span data-testid="survey-closed-at" style={{ display: 'block' }}>
+                      Closed at {new Date(survey.closedAt).toLocaleString()}
+                    </span>
+                  )}
+                </div>
               </div>
               <div
                 style={{
@@ -134,6 +170,7 @@ export default function OwnerSurveyDetail() {
                 }}
               >
                 <span
+                  data-testid="status-badge"
                   style={{
                     padding: '0.25rem 0.75rem',
                     borderRadius: '9999px',
@@ -167,6 +204,27 @@ export default function OwnerSurveyDetail() {
                     }}
                   >
                     Publish
+                  </button>
+                )}
+                {survey.status === 'published' && (
+                  <button
+                    type="button"
+                    data-testid="survey-close"
+                    onClick={() => {
+                      setCloseError(null);
+                      setCloseConfirmOpen(true);
+                    }}
+                    style={{
+                      padding: '0.5rem 1.25rem',
+                      borderRadius: '4px',
+                      border: '1px solid #fecaca',
+                      background: '#fff',
+                      color: '#dc2626',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Close
                   </button>
                 )}
                 {survey.status === 'draft' && (
@@ -253,6 +311,22 @@ export default function OwnerSurveyDetail() {
                 }}
               >
                 {publishError}
+              </div>
+            )}
+
+            {closeError && (
+              <div
+                data-testid="survey-close-error"
+                role="alert"
+                style={{
+                  color: '#dc2626',
+                  background: '#fee2e2',
+                  padding: '1rem',
+                  borderRadius: '4px',
+                  marginBottom: '1rem',
+                }}
+              >
+                {closeError}
               </div>
             )}
 
@@ -409,6 +483,75 @@ export default function OwnerSurveyDetail() {
                       }}
                     >
                       {publishing ? 'Publishing…' : 'Publish'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {closeConfirmOpen && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                data-testid="survey-close-confirm"
+                style={{
+                  position: 'fixed',
+                  inset: 0,
+                  background: 'rgba(0, 0, 0, 0.4)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  zIndex: 10,
+                }}
+              >
+                <div
+                  style={{
+                    background: '#fff',
+                    borderRadius: '8px',
+                    padding: '1.5rem',
+                    maxWidth: '420px',
+                    width: 'calc(100% - 2rem)',
+                    boxSizing: 'border-box',
+                    boxShadow: '0 10px 25px rgba(0, 0, 0, 0.15)',
+                  }}
+                >
+                  <h2 style={{ marginTop: 0, overflowWrap: 'anywhere' }}>
+                    Close {survey.title}?
+                  </h2>
+                  <p style={{ color: '#4b5563' }}>
+                    No new responses will be accepted; existing responses and the summary remain.
+                  </p>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.75rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => setCloseConfirmOpen(false)}
+                      disabled={closing}
+                      style={{
+                        padding: '0.5rem 1rem',
+                        borderRadius: '4px',
+                        border: '1px solid #d1d5db',
+                        background: '#fff',
+                        color: '#374151',
+                        cursor: closing ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleClose}
+                      disabled={closing}
+                      style={{
+                        padding: '0.5rem 1rem',
+                        borderRadius: '4px',
+                        border: 'none',
+                        background: '#dc2626',
+                        color: '#fff',
+                        fontWeight: 500,
+                        cursor: closing ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      {closing ? 'Closing…' : 'Close'}
                     </button>
                   </div>
                 </div>

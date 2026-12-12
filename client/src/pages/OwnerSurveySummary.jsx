@@ -291,7 +291,9 @@ export default function OwnerSurveySummary() {
                 <h1 style={{ margin: '0 0 0.5rem 0', overflowWrap: 'anywhere' }}>
                   {summary.title}
                 </h1>
-                <span style={statusBadgeStyle(summary.status)}>{summary.status}</span>
+                <span data-testid="status-badge" style={statusBadgeStyle(summary.status)}>
+                  {summary.status}
+                </span>
               </div>
               <p
                 data-testid="summary-response-count"

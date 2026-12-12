@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.1 |
-| Date | 2026-12-09 |
+| Version | v0.2 |
+| Date | 2026-12-11 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `feature-specs.md`, `api-spec.md`, `tests.md` (this folder); `../../system-sds.md` §5 (shared routes, navbar, guards, loading/empty/error states) |
@@ -56,13 +56,17 @@ Testids: `survey-close`, `survey-close-confirm`, `status-badge` value `closed`.
 
 | Screen / element | Behaviour |
 |---|---|
-| `/owner/surveys/:id/edit` — eligibility section | Radio pair: **All respondents** (default) / **Selected respondents** (testid `elig-mode-all`, `elig-mode-selected`). Choosing "Selected" reveals an account picker (checkbox list of seeded respondents with display names + emails; testid `elig-picker`, rows `elig-option-{userId}`) with inline error for empty selection. **Save** sends PUT with the form; server `fields[]` errors (unknown/duplicate/owner id, > 200 ids) render inline next to the picker. When the survey is not `draft`, the whole section is disabled with hint "Eligibility is locked after publishing" (convenience only — API returns 409). |
+| `/owner/surveys/new` and `/owner/surveys/:id/edit` — eligibility section | Radio pair: **All respondents** (default) / **Selected respondents** (testid `elig-mode-all`, `elig-mode-selected`). Choosing "Selected" reveals an account picker loaded from `GET /api/owner/surveys/respondents` (owner-only; only id, display name, email; testid `elig-picker`, rows `elig-option-{userId}`) with inline error for empty selection. Creating with default `all` sends no eligibility PUT; selected mode creates the draft then saves eligibility. If that PUT fails, navigate to the created draft's edit page and show an alert that the survey was created but eligibility was not saved (`eligibility-save-error`); saving edits there does not create another survey. On edit, Save eligibility sends PUT; server `fields[]` errors (unknown/duplicate/owner id, > 200 ids) render inline. When the survey is not `draft`, the whole section is disabled with hint "Eligibility is locked after publishing" (convenience only — API returns 409). |
 | `/owner/surveys/:id` (detail) | Shows current eligibility as a badge/text: "All respondents" or "Selected: N respondents". |
 | `/surveys` and `/surveys/:id` (respondent) | No visible change for eligible respondents. An ineligible respondent simply never sees the item; opening an ineligible URL directly renders the existing **"not found"** state (404 — no existence leak). Submitting an ineligible survey (stale tab) shows the existing not-found/error state and the form stays disabled. |
 | States | Loading (picker data), empty ("No respondent accounts available" if seed empty), error + Retry for network/5xx, inline validation errors; list/detail loading/empty/error unchanged. |
 | Responsive | Picker scrolls vertically inside its section; single column under 600 px; no horizontal scroll at 375 px. |
 
-Testids: `elig-mode-all`, `elig-mode-selected`, `elig-picker`, `elig-option-{userId}`, `elig-save`, `elig-error`, `elig-locked-hint`.
+Testids: `elig-mode-all`, `elig-mode-selected`, `elig-picker`, `elig-option-{userId}`, `elig-save`, `elig-error`, `elig-locked-hint`, `eligibility-save-error`.
+
+**Contract revision (v0.2, 2026-12-11).** The owner needs a respondent list to choose eligible users, and eligibility must be settable at creation time. The owner create page therefore exposes the all/selected picker and the selected-mode recovery state described above.
+
+**Status: pending teammate confirmation.**
 
 ## F-10 Raw-response access policy and viewer
 
@@ -95,3 +99,4 @@ Testids: `hist-page`, `hist-prev`, `hist-next`, `hist-total`, `hist-empty`, `his
 | Version | Date | Author | Change |
 |---|---|---|---|
 | v0.1 | 2026-12-09 | Worapol360, aranedlek | Initial Sprint 2 UI contract for F-06..F-11 (issue #74) |
+| v0.2 | 2026-12-11 | Worapol360 | Contract revision: owner respondents list and create-time eligibility picker/recovery; Status: pending teammate confirmation |

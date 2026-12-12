@@ -14,6 +14,10 @@ const FULL_SURVEY_INCLUDE = {
       },
     },
   },
+  eligibilities: {
+    select: { respondentId: true },
+    orderBy: { respondentId: 'asc' },
+  },
 };
 
 const CHOICE_TYPES = ['single_choice', 'multi_select'];
@@ -198,13 +202,30 @@ export async function findSurveyById(prisma, id) {
           },
         },
       },
+      eligibilities: {
+        select: { respondentId: true },
+        orderBy: { respondentId: 'asc' },
+      },
     },
   });
 }
 
 export async function listPublishedSurveys(prisma, respondentId = null) {
   const surveys = await prisma.survey.findMany({
-    where: { status: 'published' },
+    where: {
+      status: 'published',
+      ...(respondentId !== null
+        ? {
+            OR: [
+              { eligibilityMode: 'all' },
+              {
+                eligibilityMode: 'selected',
+                eligibilities: { some: { respondentId } },
+              },
+            ],
+          }
+        : {}),
+    },
     select: {
       id: true,
       title: true,
@@ -227,9 +248,19 @@ export async function listPublishedSurveys(prisma, respondentId = null) {
   }));
 }
 
-export async function findPublishedSurveyById(prisma, id) {
+export async function findPublishedSurveyById(prisma, id, respondentId) {
   return prisma.survey.findFirst({
-    where: { id, status: 'published' },
+    where: {
+      id,
+      status: 'published',
+      OR: [
+        { eligibilityMode: 'all' },
+        {
+          eligibilityMode: 'selected',
+          eligibilities: { some: { respondentId } },
+        },
+      ],
+    },
     select: {
       id: true,
       title: true,
@@ -259,4 +290,12 @@ export async function publishSurveyIfDraft(prisma, id, publishedAt) {
     data: { status: 'published', publishedAt },
   });
   return result.count === 1;
+}
+
+export async function closeSurveyIfPublished(prisma, { surveyId, ownerId }) {
+  const updated = await prisma.survey.updateMany({
+    where: { id: surveyId, ownerId, status: 'published' },
+    data: { status: 'closed', closedAt: new Date() },
+  });
+  return updated.count === 1;
 }

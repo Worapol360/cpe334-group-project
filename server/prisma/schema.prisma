@@ -8,15 +8,16 @@ datasource db {
 }
 
 model User {
-  id           Int       @id @default(autoincrement())
-  email        String    @unique
-  passwordHash String    @map("password_hash")
-  displayName  String    @map("display_name")
-  role         String
-  createdAt    DateTime  @default(now()) @map("created_at")
-  sessions     Session[]
-  surveys      Survey[]
-  responses    Response[]
+  id                  Int       @id @default(autoincrement())
+  email               String    @unique
+  passwordHash        String    @map("password_hash")
+  displayName         String    @map("display_name")
+  role                String
+  createdAt           DateTime  @default(now()) @map("created_at")
+  sessions            Session[]
+  surveys             Survey[]
+  responses           Response[]
+  surveyEligibilities SurveyEligibility[]
 
   @@map("users")
 }
@@ -36,19 +37,33 @@ model Session {
 }
 
 model Survey {
-  id          Int        @id @default(autoincrement())
-  ownerId     Int        @map("owner_id")
-  title       String
-  description String?
-  status      String     @default("draft")
-  mode        String     @default("identified")
-  createdAt   DateTime   @default(now()) @map("created_at")
-  publishedAt DateTime?  @map("published_at")
-  owner       User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  questions   Question[]
-  responses   Response[]
+  id              Int        @id @default(autoincrement())
+  ownerId         Int        @map("owner_id")
+  title           String
+  description     String?
+  status          String     @default("draft")
+  mode            String     @default("identified")
+  eligibilityMode String     @default("all") @map("eligibility_mode")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  publishedAt     DateTime?  @map("published_at")
+  closedAt        DateTime?  @map("closed_at")
+  owner           User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  questions       Question[]
+  responses       Response[]
+  eligibilities   SurveyEligibility[]
 
   @@map("surveys")
+}
+
+model SurveyEligibility {
+  surveyId     Int    @map("survey_id")
+  respondentId Int    @map("respondent_id")
+  survey       Survey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  respondent   User   @relation(fields: [respondentId], references: [id], onDelete: Cascade)
+
+  @@id([surveyId, respondentId])
+  @@index([respondentId])
+  @@map("survey_eligibilities")
 }
 
 model Question {
@@ -91,6 +106,7 @@ model Response {
   answerOptions  AnswerOption[]
 
   @@unique([surveyId, respondentId])
+  @@index([respondentId])
   @@map("responses")
 }
 

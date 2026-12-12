@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.1 |
-| Date | 2026-12-09 |
+| Version | v0.3 |
+| Date | 2026-12-11 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `feature-specs.md`, `ui-spec.md`, `tests.md` (this folder); `../../system-sds.md` §6 (conventions, error envelope, status policy, endpoint catalogue), §7 (role matrix) |
@@ -95,7 +95,7 @@ No new paths — three existing endpoints accept/return the new shapes.
 |---|---|---|
 | `POST /api/surveys/{id}/responses` | 201 `{response}` (unchanged envelope); one `answers` row per question; multi_select selections stored in `answer_options` | 401; 403; 404; 409 `SURVEY_NOT_OPEN` / `DUPLICATE_RESPONSE`; 422 `VALIDATION_ERROR` (`fields[]` names the question) for: empty/whitespace text, text > 1000 chars, duplicate `optionIds`, unknown/foreign option id, selection count < min or > max, missing answer for a question |
 
-Check order unchanged: authenticate → role → (eligibility, F-09) → survey exists → status published → duplicate → validation → insert in one transaction.
+Submission check order: authenticate → role → survey exists (selected under `FOR UPDATE`) → eligibility → status published → duplicate → validation → insert in one transaction. Unknown and ineligible surveys both return the same `404 NOT_FOUND` body, so checking existence first has no observable difference and does not reveal survey data.
 
 ### GET /api/owner/surveys/{id}/summary — extended shapes
 
@@ -146,6 +146,18 @@ Success `200`:
 
 Errors: 401, 403, 404.
 
+### GET /api/owner/surveys/respondents
+
+**Contract revision (v0.3, 2026-12-11).** The owner needs a respondent list to choose eligible users, and eligibility must be settable when creating a survey.
+
+**Status: pending teammate confirmation.**
+
+| Method & path | Auth | Success | Errors |
+|---|---|---|---|
+| `GET /api/owner/surveys/respondents` | owner only | `200 {"respondents":[{"id":4,"displayName":"Student One","email":"respondent1@example.test"}]}` | 401 `UNAUTHENTICATED`; 403 `FORBIDDEN` |
+
+The response contains only respondent `id`, `displayName`, and `email`; it never includes passwords or hashes, roles, session data, or tokens.
+
 ### PUT /api/owner/surveys/{id}/eligibility
 
 ```json
@@ -156,13 +168,15 @@ Errors: 401, 403, 404.
 |---|---|---|---|
 | `PUT /api/owner/surveys/{id}/eligibility` | owner (own, **`draft`**) | 200 `{eligibility}` (stored in one transaction with status guard) | 401; 403; 404; 409 `INVALID_STATE_TRANSITION` (published/closed — D-14); 422 `VALIDATION_ERROR` with `fields[]` for: unknown id, non-`respondent` role id, duplicate id, non-numeric id, `mode='selected'` with 0 or > 200 ids (D-13, D-16) |
 
+`GET /api/owner/surveys/{id}` also returns `survey.eligibility` as `{ mode, respondentIds }`. F-06 duplicate creates a draft with the default `{ mode: "all", respondentIds: [] }`.
+
 ### Behaviour changes to existing respondent endpoints
 
 | Method & path | Change | Errors |
 |---|---|---|
 | `GET /api/surveys` | items filtered by eligibility (mode `all` ⇒ all published, as Sprint 1; `selected` ⇒ only lists containing the session respondent) | 401, 403 (owner) unchanged |
 | `GET /api/surveys/{id}` | eligible → 200 as before; **ineligible → 404 `NOT_FOUND`, body without survey data** (D-15) | + 404 for ineligible |
-| `POST /api/surveys/{id}/responses` | eligibility checked before status/duplicate/insert, inside the same transaction; **ineligible → 404, zero rows written** | + 404 for ineligible; other codes unchanged |
+| `POST /api/surveys/{id}/responses` | after the survey row is locked and found, eligibility is checked before status/duplicate/insert, inside the same transaction; **ineligible → 404, zero rows written** | + 404 for ineligible; other codes unchanged |
 
 Example ineligible detail error:
 
@@ -229,3 +243,5 @@ Empty state: `200 { "responses": [], "page": 1, "limit": 20, "total": 0 }` (D-23
 | Version | Date | Author | Change |
 |---|---|---|---|
 | v0.1 | 2026-12-09 | Worapol360, aranedlek | Initial Sprint 2 API contract for F-06..F-11 (issue #74) |
+| v0.2 | 2026-12-11 | Worapol360 | Align response-submission check order with the implementation; unknown and ineligible surveys remain indistinguishable as the same 404 response |
+| v0.3 | 2026-12-11 | Worapol360 | Contract revision: detail owner-only respondents endpoint fields/errors and the create-time eligibility picker; Status: pending teammate confirmation |

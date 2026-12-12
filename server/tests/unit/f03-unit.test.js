@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 const STATUSES = ['draft', 'published', 'closed'];
 
 describe('F-03 Survey Publication Unit Tests', () => {
-  it('TC-F03-04: transition function over all 9 from/to pairs allows only draft->published', async () => {
+  it('TC-F03-04: transition function over all 9 pairs allows draft->published and published->closed (updated by F-08, see CHG-05)', async () => {
     const { canTransition } = await import('../../src/domain/publication.js');
 
     const allowed = [];
@@ -13,12 +13,14 @@ describe('F-03 Survey Publication Unit Tests', () => {
         if (result === true) allowed.push(`${from}->${to}`);
         if (from === 'draft' && to === 'published') {
           expect(result).toBe(true);
+        } else if (from === 'published' && to === 'closed') {
+          expect(result).toBe(true);
         } else {
           expect(result).toBe(false);
         }
       }
     }
-    expect(allowed).toEqual(['draft->published']);
+    expect(allowed).toEqual(['draft->published', 'published->closed']);
   });
 
   it('TC-F03-09: canModifyStructure is true only for draft (false for published and closed)', async () => {

@@ -26,6 +26,64 @@ const OPTIONS_MIN = 2;
 const OPTIONS_MAX = 10;
 const OPTION_LABEL_MAX = 200;
 const SELECTIONS_MIN = 1;
+const ELIGIBILITY_RESPONDENTS_MAX = 200;
+
+export function isRespondentEligible(eligibility, respondentId) {
+  if (eligibility?.mode === 'all') return true;
+  return eligibility?.mode === 'selected' &&
+    Array.isArray(eligibility.respondentIds) &&
+    eligibility.respondentIds.includes(respondentId);
+}
+
+export function validateEligibilityInput(body) {
+  const source = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  const fields = [];
+  const allowedModes = ['all', 'selected'];
+
+  if (!allowedModes.includes(source.mode)) {
+    fields.push({ field: 'mode', message: 'Mode must be all or selected' });
+  }
+
+  if (!Array.isArray(source.respondentIds)) {
+    fields.push({ field: 'respondentIds', message: 'Respondent ids must be an array' });
+    return { valid: false, fields };
+  }
+
+  const respondentIds = source.respondentIds;
+  if (source.mode === 'selected') {
+    if (respondentIds.length === 0) {
+      fields.push({ field: 'respondentIds', message: 'Select at least one respondent' });
+    }
+    if (respondentIds.length > ELIGIBILITY_RESPONDENTS_MAX) {
+      fields.push({
+        field: 'respondentIds',
+        message: `Select at most ${ELIGIBILITY_RESPONDENTS_MAX} respondents`,
+      });
+    }
+  } else if (source.mode === 'all' && respondentIds.length > 0) {
+    fields.push({ field: 'respondentIds', message: 'All mode cannot include respondent ids' });
+  }
+
+  respondentIds.forEach((id, index) => {
+    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
+      fields.push({
+        field: `respondentIds[${index}]`,
+        message: 'Respondent id must be a positive integer',
+      });
+    }
+  });
+
+  if (new Set(respondentIds).size !== respondentIds.length) {
+    fields.push({ field: 'respondentIds', message: 'Respondent ids must be unique' });
+  }
+
+  return {
+    valid: fields.length === 0,
+    fields,
+    mode: source.mode,
+    respondentIds,
+  };
+}
 
 function sanitizeSelectionBound(value) {
   if (value === undefined || value === null) return null;

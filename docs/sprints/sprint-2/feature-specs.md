@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.1 |
-| Date | 2026-12-09 |
+| Version | v0.2 |
+| Date | 2026-12-11 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `api-spec.md`, `ui-spec.md`, `tests.md` (this folder); `../../srs.md`, `../../features.md`, `../../system-sds.md`, `../../traceability.md` |
@@ -296,6 +296,7 @@ Example: `api-spec.md` §F-08.
 ### Validation, boundaries, permissions, concurrency
 * Transition boundary: exactly `published → closed`; `>=` style guards are not needed — the conditional `UPDATE … WHERE id = ? AND status = 'published'` returning 0 rows ⇒ 409 (D-10).
 * Concurrency: two simultaneous closes → one 200, one 409, single `closed_at` value. Submit racing close → the submit transaction re-reads status; if it sees `closed`, it aborts with 409 and writes nothing (D-12).
+* Performance/concurrency: submission intentionally locks the survey row with `SELECT … FOR UPDATE`, serializing submissions for that survey so a concurrent close cannot let a response through after `closed_at` is set. This queues same-survey submissions behind one another.
 * Existing data: no rows are deleted or modified except `surveys.status/closed_at`; `responses`/`answers` untouched (NFR-05 inverse: close is not destructive).
 
 ### Acceptance criteria
@@ -347,21 +348,26 @@ Publish transitions (TC-F03-01..05), draft/closed invisibility to respondents (T
 | Owner → reviewer | Student A → Student B |
 | Linked requirements | FR-15, BR-10 (replaced), BR-04 (draft-only edits), BR-08, NFR-03, NFR-09 |
 | Depends on | F-04 (submission), F-08 (close), F-02/F-06 (draft definition) |
-| Status | Draft contract (v0.1), not implemented |
+| Status | Draft contract (v0.3), not implemented |
 
 > UI: `ui-spec.md` · API: `api-spec.md` · Tests (STS): `tests.md` §5 (F-09).
 
 ### Feature design
 **Purpose.** Replace the Sprint 1 assumption BR-10 ("any logged-in respondent") with an owner-controlled eligibility policy: **all respondents** (default) or a **selected list** of respondent accounts.
 
+**Contract revision (v0.3, 2026-12-11).** The owner needs a respondent list to choose eligible users, and eligibility must be settable when creating a survey. `GET /api/owner/surveys/respondents` is owner-only and returns only `{respondents:[{id, displayName, email}]}` (401/403; no passwords/hashes, roles, sessions, or tokens). The owner create page includes the same all/selected picker as draft edit.
+
+**Status: pending teammate confirmation.**
+
 **Actors.** Owning Owner (configure), Respondent (visibility depends on eligibility).
 
 **Preconditions.** Valid session; survey exists; for configuration the survey is `draft` (D-14).
 
 **Main flow.**
-1. Owner opens the eligibility section of `/owner/surveys/:id/edit`, chooses "All respondents" or "Selected respondents" and picks accounts.
-2. `PUT /api/owner/surveys/{id}/eligibility` validates ids (D-16) and stores the mode + rows in one transaction, guarded by `status='draft'` (D-14).
-3. Respondents see the survey in `GET /api/surveys` only if eligible (mode `all`, or their id in the list).
+1. Owner opens `/owner/surveys/new` or a draft's `/owner/surveys/:id/edit`, chooses "All respondents" or "Selected respondents" and, for selected mode, picks accounts from the owner-only respondents list.
+2. Creating with default `all` needs no eligibility PUT; selected mode creates the survey, then `PUT /api/owner/surveys/{id}/eligibility` validates ids (D-16) and stores the mode + rows in one transaction, guarded by `status='draft'` (D-14).
+3. If the selected-mode PUT fails after creation, the owner is sent to that draft's edit page with an error explaining that creation succeeded but eligibility was not saved.
+4. Respondents see the survey in `GET /api/surveys` only if eligible (mode `all`, or their id in the list).
 
 **Alternate flows.**
 * Change attempt on published/closed survey → 409, nothing stored.
@@ -384,6 +390,7 @@ Migration `008_survey_eligibility` (additive):
 ### API endpoints
 | Method & path | Auth | Request | Success | Errors |
 |---|---|---|---|---|
+| `GET /api/owner/surveys/respondents` | owner only | – | 200 `{respondents:[{id, displayName, email}]}`; no sensitive account fields | 401; 403 |
 | `GET /api/owner/surveys/{id}/eligibility` | owner (own) | – | 200 `{mode, respondentIds:[…]}` | 401, 403, 404 |
 | `PUT /api/owner/surveys/{id}/eligibility` | owner (own, draft) | `{mode:"all"|"selected", respondentIds:[int]}` | 200 `{eligibility}` | 401, 403, 404, 409 (not draft), 422 (ids/size/list rules) |
 | `GET /api/surveys` (behaviour change) | respondent | – | 200; list filtered by eligibility | 401, 403 (owner) |
@@ -395,7 +402,7 @@ Example: `api-spec.md` §F-09.
 ### Validation, boundaries, permissions, concurrency
 * `mode='selected'` requires 1–200 ids (boundary: 200 ok, 201 → 422; 0 → 422), each unique, existing, and role `respondent`; otherwise 422 with `fields[]` (D-13, D-16).
 * Configuration write runs in one transaction with a conditional status guard (`status='draft'`); racing publish → one of them gets 409 and the stored state is consistent (never a `selected` list written after publish).
-* Eligibility check on read/submit happens **before** any 404-leaking detail and before the insert (submit: check inside the same transaction as the insert, D-12 pattern).
+* Submission checks existence under the survey-row lock before eligibility, then checks status and writes in the same transaction. Unknown and ineligible surveys return the same `404 NOT_FOUND` body, so this implementation order is not observable and still prevents an existence leak.
 
 ### Acceptance criteria
 | AC | Given | When | Then |
@@ -408,7 +415,7 @@ Example: `api-spec.md` §F-09.
 | AC-F09-06 | Eligibility body with an unknown id, an `owner`-role id, a duplicate id, a non-numeric id, or 201 ids | `PUT .../eligibility` | 422 `VALIDATION_ERROR` with `fields[]` in every case; nothing stored |
 | AC-F09-07 | Eligibility body with exactly 200 valid respondent ids | `PUT` | 201-style success (200) and all 200 stored |
 | AC-F09-08 | Another owner / respondent session / no session | any eligibility endpoint | 404 / 403 / 401 respectively; nothing stored or returned |
-| AC-F09-09 | UI: eligibility editor in the owner edit screen; respondent list/detail with an ineligible survey URL | interact | radio "All/Selected" + account picker with inline errors; control disabled when not draft (convenience only); respondent hitting an ineligible URL sees the standard "not found" state; loading/empty/error states present |
+| AC-F09-09 | UI: eligibility editor in owner create/edit screens; respondent list/detail with an ineligible survey URL | interact | radio "All/Selected" + account picker with inline errors; all-mode create sends no eligibility PUT; failed selected-mode save recovers to draft edit with an error; control disabled when not draft (convenience only); respondent hitting an ineligible URL sees the standard "not found" state; loading/empty/error states present |
 
 ### Unchanged Sprint 1 behaviour (protecting tests)
 Default-all visibility (TC-F03-07, TC-F04-01), publish flow (TC-F03-01..06), duplicate prevention (TC-F04-03/04), role matrix (TC-INT-01), owner isolation (TC-F02-06/09). BR-10's Sprint 1 test rows (TC-F04-01, TC-E2E-01) stay valid because the default mode is `all`.
@@ -434,6 +441,8 @@ Default-all visibility (TC-F03-07, TC-F04-01), publish flow (TC-F03-01..06), dup
 | Version | Date | Change | Reason |
 |---|---|---|---|
 | v0.1 | 2026-12-09 | Initial Sprint 2 contract (D-13..D-16) | Issue #74 |
+| v0.2 | 2026-12-11 | Align submission check-order description with the implementation; unknown and ineligible surveys retain the same 404 response | Issue #76 review |
+| v0.3 | 2026-12-11 | Contract revision: owner respondents list and create-time eligibility picker/recovery; Status: pending teammate confirmation | Owner needs respondent selection and create-time eligibility |
 
 ---
 

@@ -6,6 +6,7 @@ import {
   findSurveyScope,
   findSurveyById,
   publishSurveyIfDraft,
+  closeSurveyIfPublished,
   replaceSurveyDefinition,
   duplicateSurveyAsDraft,
   deleteSurveyIfDraft,
@@ -14,6 +15,11 @@ import { loadSummaryCounts } from '../../persistence/summaries.js';
 import { validateSurveyInput } from '../../domain/survey.js';
 import { publishSurvey } from '../../domain/publication.js';
 import { aggregate } from '../../domain/summary.js';
+import {
+  findSurveyEligibility,
+  listRespondents,
+  updateSurveyEligibility,
+} from '../../persistence/eligibilities.js';
 import { asyncHandler, errorBody } from '../errors.js';
 import { loadSession, requireRole } from '../middleware/session.js';
 
@@ -79,6 +85,14 @@ ownerSurveysRouter.get(
 );
 
 ownerSurveysRouter.get(
+  '/respondents',
+  asyncHandler(async (req, res) => {
+    const respondents = await listRespondents(prisma);
+    res.status(200).json({ respondents });
+  }),
+);
+
+ownerSurveysRouter.get(
   '/:id',
   asyncHandler(async (req, res) => {
     if (!/^\d+$/.test(req.params.id)) {
@@ -99,7 +113,61 @@ ownerSurveysRouter.get(
       return;
     }
 
-    res.status(200).json({ survey });
+    const { eligibilityMode, eligibilities, ...surveyFields } = survey;
+    res.status(200).json({
+      survey: {
+        ...surveyFields,
+        eligibility: {
+          mode: eligibilityMode,
+          respondentIds: eligibilities.map((entry) => entry.respondentId),
+        },
+      },
+    });
+  }),
+);
+
+ownerSurveysRouter.get(
+  '/:id/eligibility',
+  asyncHandler(async (req, res) => {
+    const survey = await findOwnedSurvey(req, res);
+    if (!survey) return;
+
+    const eligibility = await findSurveyEligibility(prisma, survey.id);
+    if (!eligibility) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    res.status(200).json({ eligibility });
+  }),
+);
+
+ownerSurveysRouter.put(
+  '/:id/eligibility',
+  asyncHandler(async (req, res) => {
+    const survey = await findOwnedSurvey(req, res);
+    if (!survey) return;
+
+    const result = await updateSurveyEligibility(prisma, {
+      surveyId: survey.id,
+      ownerId: req.user.id,
+      body: req.body,
+    });
+
+    if (result.outcome === 'not_found') {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+    if (result.outcome === 'conflict') {
+      sendNotDraft(res);
+      return;
+    }
+    if (result.outcome === 'invalid') {
+      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', result.fields));
+      return;
+    }
+
+    res.status(200).json({ eligibility: result.eligibility });
   }),
 );
 
@@ -134,6 +202,36 @@ ownerSurveysRouter.get(
     res.status(200).json({
       summary: { ...summary, generatedAt: new Date().toISOString() },
     });
+  }),
+);
+
+ownerSurveysRouter.post(
+  '/:id/close',
+  asyncHandler(async (req, res) => {
+    const existing = await findOwnedSurvey(req, res);
+    if (!existing) return;
+
+    const closed = await closeSurveyIfPublished(prisma, {
+      surveyId: existing.id,
+      ownerId: req.user.id,
+    });
+    if (!closed) {
+      res
+        .status(409)
+        .json(errorBody('INVALID_STATE_TRANSITION', 'Survey is already closed or not published'));
+      return;
+    }
+
+    const survey = await prisma.survey.findUnique({
+      where: { id: existing.id },
+      select: {
+        id: true,
+        status: true,
+        publishedAt: true,
+        closedAt: true,
+      },
+    });
+    res.status(200).json({ survey });
   }),
 );
 
