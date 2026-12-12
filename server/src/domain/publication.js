@@ -27,6 +27,15 @@ export function canModifyStructure(status) {
   return status === 'draft';
 }
 
+export function canViewRawResponses({ actor, survey } = {}) {
+  return (
+    actor?.role === 'owner' &&
+    actor.id === survey?.ownerId &&
+    ['published', 'closed'].includes(survey?.status) &&
+    survey?.mode === 'identified'
+  );
+}
+
 export function publishSurvey(survey) {
   if (!canTransition(survey?.status, 'published')) {
     return {

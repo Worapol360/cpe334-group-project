@@ -11,9 +11,10 @@ import {
   duplicateSurveyAsDraft,
   deleteSurveyIfDraft,
 } from '../../persistence/surveys.js';
+import { findRawResponsesPage } from '../../persistence/responses.js';
 import { loadSummaryCounts } from '../../persistence/summaries.js';
 import { validateSurveyInput } from '../../domain/survey.js';
-import { publishSurvey } from '../../domain/publication.js';
+import { canViewRawResponses, publishSurvey } from '../../domain/publication.js';
 import { aggregate } from '../../domain/summary.js';
 import {
   findSurveyEligibility,
@@ -74,6 +75,40 @@ function sendNotDraft(res) {
     .json(
       errorBody('INVALID_STATE_TRANSITION', 'Only draft surveys can be modified'),
     );
+}
+
+function parsePagination(query) {
+  const fields = [];
+  const values = {};
+  const definitions = [
+    { name: 'page', fallback: 1, minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+    { name: 'limit', fallback: 20, minimum: 1, maximum: 100 },
+  ];
+
+  for (const { name, fallback, minimum, maximum } of definitions) {
+    const raw = query[name];
+    if (raw === undefined) {
+      values[name] = fallback;
+      continue;
+    }
+
+    if (typeof raw !== 'string' || !/^\d+$/.test(raw)) {
+      fields.push({ field: name, message: `${name} must be an integer` });
+      continue;
+    }
+
+    const parsed = Number(raw);
+    if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) {
+      fields.push({
+        field: name,
+        message: `${name} must be between ${minimum} and ${maximum}`,
+      });
+      continue;
+    }
+    values[name] = parsed;
+  }
+
+  return fields.length > 0 ? { fields } : { page: values.page, limit: values.limit };
 }
 
 ownerSurveysRouter.get(
@@ -202,6 +237,90 @@ ownerSurveysRouter.get(
     res.status(200).json({
       summary: { ...summary, generatedAt: new Date().toISOString() },
     });
+  }),
+);
+
+ownerSurveysRouter.get(
+  '/:id/responses',
+  asyncHandler(async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    const surveyId = Number(req.params.id);
+    if (!Number.isSafeInteger(surveyId)) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    const survey = await prisma.survey.findUnique({
+      where: { id: surveyId },
+      select: { id: true, ownerId: true, status: true, mode: true },
+    });
+    if (!survey || survey.ownerId !== req.user.id) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+    if (!canViewRawResponses({ actor: req.user, survey })) {
+      res
+        .status(409)
+        .json(errorBody('INVALID_STATE_TRANSITION', 'Raw responses are available after publishing'));
+      return;
+    }
+
+    const pagination = parsePagination(req.query);
+    if (pagination.fields) {
+      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', pagination.fields));
+      return;
+    }
+
+    const { page, limit } = pagination;
+    const result = await findRawResponsesPage(prisma, {
+      surveyId,
+      ownerId: req.user.id,
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    const responses = result.responses.map((response) => ({
+      responseId: response.id,
+      submittedAt: response.submittedAt.toISOString(),
+      respondent: {
+        id: response.respondent.id,
+        displayName: response.respondent.displayName,
+        email: response.respondent.email,
+      },
+      answers: response.answers.map((answer) => {
+        const common = {
+          questionId: answer.questionId,
+          questionText: answer.question.text,
+          type: answer.question.type,
+        };
+        if (answer.question.type === 'free_text') {
+          return { ...common, text: answer.textValue };
+        }
+        if (answer.question.type === 'rating') {
+          return { ...common, ratingValue: answer.ratingValue };
+        }
+        if (answer.question.type === 'single_choice') {
+          return {
+            ...common,
+            optionId: answer.optionId,
+            optionLabel: answer.option?.label ?? null,
+          };
+        }
+        if (answer.question.type === 'multi_select') {
+          return {
+            ...common,
+            optionIds: answer.answerOptions.map((selection) => selection.optionId),
+            optionLabels: answer.answerOptions.map((selection) => selection.option.label),
+          };
+        }
+        throw new Error(`Unsupported response question type: ${answer.question.type}`);
+      }),
+    }));
+
+    res.status(200).json({ responses, page, limit, total: result.total });
   }),
 );
 
