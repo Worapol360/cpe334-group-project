@@ -1,6 +1,6 @@
 # Requirements Traceability
 
-Version v0.5 – 2026-12-11 (F-09 contract revision, CHG-06, issue #76; prior v0.4 – 2026-12-11). Chain: **Requirement → Feature/Responsibility → Sprint → AC → Planned test → Result**. The "Actual test / result" columns for Sprint 1 are filled in `sprints/sprint-1/tests.md` §6 after execution; Sprint 2 results will be filled in `sprints/sprint-2/tests.md` §6 after execution.
+Version v0.6 – 2026-12-12 (TC-F10-08 setup clarification, CHG-07, issue #77; prior v0.5 – 2026-12-11). Chain: **Requirement → Feature/Responsibility → Sprint → AC → Planned test → Result**. The "Actual test / result" columns for Sprint 1 are filled in `sprints/sprint-1/tests.md` §6 after execution; Sprint 2 results will be filled in `sprints/sprint-2/tests.md` §6 after execution.
 
 ## 1. Functional requirements
 
@@ -81,5 +81,6 @@ Version v0.5 – 2026-12-11 (F-09 contract revision, CHG-06, issue #76; prior v0
 | CHG-04 | 2026-12-09 | Sprint 2 contracts for F-06..F-11 (Sprint 1 requirements revised): BR-05/BR-06 extended for `free_text`/`multi_select`; BR-07 revised for the F-10 raw-response viewer (Q-04 resolved); BR-10 replaced by F-09 eligibility control; AC-F06-01..10, AC-F07-01..12, AC-F08-01..09, AC-F09-01..09, AC-F10-01..10, AC-F11-01..09 and TC-F06-01..11, TC-F07-01..13, TC-F08-01..11, TC-F09-01..12, TC-F10-01..13, TC-F11-01..11, TC-INT-08/09, TC-E2E-06/07, TC-MAN-03 assigned (all "Planned (not run)") | Team (issue #74; features #75–#77, system tests #78, release #79) | `docs/srs.md` (BR-05, BR-06, BR-07, BR-10, Q-04), `docs/features.md`, `docs/system-sds.md` (§3.2, §4.2, §6.1, §7, §8), `docs/sprints/plan.md`, `docs/sprints/sprint-2/*`, BR-05, BR-06, BR-07, BR-10 |
 | CHG-05 | 2026-12-11 | F-08 legitimately changes the Sprint 1 TC-F03-04 expected transition: `published→closed` is allowed under AC-F08-01 / D-10; `draft→published` remains allowed and every other transition remains disallowed | Product owner (issue #76 decision) | `docs/sprints/sprint-1/tests.md` (TC-F03-04 expectation), `docs/sprints/sprint-2/tests.md`, F-08 AC-F08-01 / D-10 |
 | CHG-06 | 2026-12-11 | Contract revision: document owner-only `GET /api/owner/surveys/respondents` (id, displayName, email only) and the owner create-page all/selected eligibility picker and failure recovery. Reason: owner needs a respondent list to pick eligible users and must be able to set eligibility at creation time. **Status: pending teammate confirmation.** | Pending teammate confirmation | `docs/sprints/sprint-2/feature-specs.md` (F-09), `api-spec.md`, `ui-spec.md` |
+| CHG-07 | 2026-12-12 | Clarified TC-F10-08 setup: simulate `mode != 'identified'` at the Prisma read boundary instead of inserting a row, because D-09's database `CHECK (mode='identified')` constraint rejects other values | Team (issue #77) | `docs/sprints/sprint-2/tests.md` (TC-F10-08), `docs/sprints/sprint-2/feature-specs.md` (AC-F10-08) |
 
 *(Add a row for each later change; never delete rows.)*

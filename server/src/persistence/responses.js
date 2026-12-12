@@ -97,6 +97,7 @@ export async function createResponseWithAnswers(
         data: {
           surveyId,
           respondentId,
+          submittedAt: new Date(),
         },
       });
 
@@ -182,5 +183,58 @@ export async function findResponseBySurveyAndRespondent(prisma, surveyId, respon
       },
     },
   });
+}
+
+export async function findRawResponsesPage(prisma, { surveyId, ownerId, skip, take }) {
+  const where = {
+    surveyId,
+    survey: { is: { ownerId } },
+  };
+  const total = await prisma.response.count({ where });
+  if (skip >= total) return { total, responses: [] };
+
+  const responses = await prisma.response.findMany({
+    where,
+    orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+    skip,
+    take,
+    select: {
+      id: true,
+      submittedAt: true,
+      respondent: {
+        select: {
+          id: true,
+          displayName: true,
+          email: true,
+        },
+      },
+      answers: {
+        orderBy: { questionId: 'asc' },
+        select: {
+          questionId: true,
+          textValue: true,
+          optionId: true,
+          ratingValue: true,
+          question: {
+            select: {
+              text: true,
+              type: true,
+            },
+          },
+          option: {
+            select: { label: true },
+          },
+          answerOptions: {
+            orderBy: { optionId: 'asc' },
+            select: {
+              optionId: true,
+              option: { select: { label: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+  return { total, responses };
 }
 

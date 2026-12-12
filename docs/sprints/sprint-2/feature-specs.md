@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.2 |
-| Date | 2026-12-11 |
+| Version | v0.3 |
+| Date | 2026-12-12 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `api-spec.md`, `ui-spec.md`, `tests.md` (this folder); `../../srs.md`, `../../features.md`, `../../system-sds.md`, `../../traceability.md` |
@@ -455,7 +455,7 @@ Default-all visibility (TC-F03-07, TC-F04-01), publish flow (TC-F03-01..06), dup
 | Owner → reviewer | Student A → Student B |
 | Linked requirements | FR-16, BR-07 (revised), BR-09, NFR-03, NFR-07, NFR-09 |
 | Depends on | F-04 (responses), F-05 (summary consistency), F-07 (free_text display) |
-| Status | Draft contract (v0.1), not implemented |
+| Status | Draft contract (v0.2), not implemented |
 
 > UI: `ui-spec.md` · API: `api-spec.md` · Tests (STS): `tests.md` §5 (F-10).
 
@@ -507,9 +507,11 @@ Example: `api-spec.md` §F-10.
 | AC-F10-05 | Another owner's survey / respondent session / no session | viewer called | 404 / 403 / 401 respectively; no response data in any body |
 | AC-F10-06 | Survey with 21 responses | `limit` default, then `limit=100`, then `limit=101`, then `page=999` | 20 rows + `total:21`; 21 rows; 422 with `fields[]`; 200 with `responses:[]` and `total:21` |
 | AC-F10-07 | Response containing a free_text answer `"lab was useful"` | viewer called | the answer appears verbatim in the row (raw text only here and in the respondent's own detail — never in F-05) |
-| AC-F10-08 | Survey with `mode != 'identified'` (constructed directly in the test DB) | viewer called | 409; no rows returned (guard for F-12) |
+| AC-F10-08 | Identified survey fixture; mock Prisma `survey.findUnique` to return `mode: 'anonymous'` for the target survey | viewer called | 409; no rows returned (guard for F-12) |
 | AC-F10-09 | Survey with zero responses | viewer called | 200 `{responses:[], total:0}` (empty state input) |
 | AC-F10-10 | Owner opens the UI viewer with 21 responses | navigate pages, hit an error (intercepted 500) | table renders respondent/time/answers; pagination controls show page 1 of 2; loading and empty states render; error state offers Retry (NFR-09) |
+
+Because D-09's database `CHECK (mode='identified')` constraint prevents persisting another mode, AC-F10-08 simulates the unsupported state at the Prisma read boundary rather than inserting a non-identified row.
 
 ### Unchanged Sprint 1 behaviour (protecting tests)
 Owner summary privacy (TC-F05-07, TC-INT-07 — summary still has no raw rows), respondent read-own-only (TC-F04-12, TC-F04-13 → 403 for owner on `GET /api/responses/{id}`), role matrix (TC-INT-01), session policy (TC-F01-16..23), summary percent/refresh behaviour (TC-F05-01..22).
@@ -535,6 +537,7 @@ Owner summary privacy (TC-F05-07, TC-INT-07 — summary still has no raw rows), 
 | Version | Date | Change | Reason |
 |---|---|---|---|
 | v0.1 | 2026-12-09 | Initial Sprint 2 contract (D-17..D-20) | Issue #74 |
+| v0.2 | 2026-12-12 | Clarified that AC-F10-08 mocks an unsupported mode at the Prisma read boundary because the database constraint permits only `identified` | CHG-07, issue #77 |
 
 ---
 

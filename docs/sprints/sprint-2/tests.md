@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.5 |
-| Date | 2026-12-11 |
+| Version | v0.7 |
+| Date | 2026-12-12 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `feature-specs.md`, `api-spec.md`, `ui-spec.md` (this folder); `../sprint-1/tests.md` (Sprint 1 STS + Product DoD; TC-F03-04 expectation updated per F-08) |
@@ -29,10 +29,10 @@ Feature-level test specifications (STS) are in §5, system-level tests in §3, t
 | F-07 | 12 | 17 |
 | F-08 | 9 | 13 |
 | F-09 | 9 | 16 |
-| F-10 | 10 | 13 |
+| F-10 | 10 | 17 |
 | F-11 | 9 | 11 |
 | System (Sprint 2 extension of TEST-01 + PR #81 Sprint 1 F-01 regression) | – | 9 |
-| **Total** | **59** | **91** |
+| **Total** | **59** | **95** |
 
 ## 3. System-level tests (Sprint 2)
 
@@ -158,12 +158,16 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F10-05 | 05 | API | owner2 / respondent / none | GET | 404 / 403 / 401; no data |
 | TC-F10-06 | 06 | API | 21 responses: default, `limit=100`, `limit=101`, `page=999`, `page=0` | GET | 20 rows `total:21`; 21 rows; 422; empty list `total:21`; 422 |
 | TC-F10-07 | 07 | API/DB | free_text answer `"lab was useful"` | GET | value present verbatim in the row |
-| TC-F10-08 | 08 | API/DB | row with `mode != 'identified'` (direct insert) | GET | 409; no rows returned |
+| TC-F10-08 | 08 | API/DB | identified survey fixture; mock `prisma.survey.findUnique` to return `mode: 'anonymous'` for the target survey | GET | 409; no rows returned |
 | TC-F10-09 | 09 | API | survey with zero responses | GET | 200 `{responses:[], total:0}` |
 | TC-F10-10 | 10 | E2E | 21 responses; first summary/viewer call intercepted → 500 | open UI, paginate, Retry | table renders; "page 1 of 2"; loading/empty states; error + Retry recovers |
 | TC-F10-11 | 01, 04 | Unit | viewer policy predicate (ownership, status, mode) | evaluate | owner+published/closed+identified → allow; draft → deny; other owner → deny |
 | TC-F10-12 | 03 | API/DB | fixture incl. multi_select answers | compare viewer `total` with summary `responseCount` | equal (multi-select join rows do not double-count) |
 | TC-F10-13 | 05, 08 | API | non-numeric id; other-owner body; mode guard | GET | 404/409; bodies leak no survey/response data |
+| TC-F10-14 | 05 | API | authenticated owner; numeric nonexistent survey id | GET | 404; no response data |
+| TC-F10-15 | 03, 04, 06 | API/DB | closed survey with 21 single_choice and multi_select responses | fetch both raw pages and F-05 summary | 20 + 1 raw rows; total and per-option raw counts match summary |
+| TC-F10-16 | 10 | E2E | owner viewer with 21 responses | capture responses GET and compare its JSON `total` with rendered total | UI total text equals API total |
+| TC-F10-17 | 01 | Unit | fixed UTC timestamp under Asia/Bangkok local timezone | format with client date formatter | displays `2026-06-15 15:30:00` |
 
 ### F-11 Respondent response history
 | Test | AC | Level | Precondition / input | Action | Expected result |
@@ -230,16 +234,16 @@ Each test links to its AC (`feature-specs.md`).
 | AC-F09-07 | TC-F09-07 |
 | AC-F09-08 | TC-F09-08 |
 | AC-F09-09 | TC-F09-09, TC-F09-12, TC-F09-13, TC-F09-14 |
-| AC-F10-01 | TC-F10-01, TC-F10-11 |
+| AC-F10-01 | TC-F10-01, TC-F10-11, TC-F10-17 |
 | AC-F10-02 | TC-F10-02 |
-| AC-F10-03 | TC-F10-03, TC-F10-12 |
-| AC-F10-04 | TC-F10-04, TC-F10-11 |
-| AC-F10-05 | TC-F10-05, TC-F10-13 |
-| AC-F10-06 | TC-F10-06 |
+| AC-F10-03 | TC-F10-03, TC-F10-12, TC-F10-15 |
+| AC-F10-04 | TC-F10-04, TC-F10-11, TC-F10-15 |
+| AC-F10-05 | TC-F10-05, TC-F10-13, TC-F10-14 |
+| AC-F10-06 | TC-F10-06, TC-F10-15 |
 | AC-F10-07 | TC-F10-07 |
 | AC-F10-08 | TC-F10-08, TC-F10-13 |
 | AC-F10-09 | TC-F10-09 |
-| AC-F10-10 | TC-F10-10 |
+| AC-F10-10 | TC-F10-10, TC-F10-16 |
 | AC-F11-01 | TC-F11-01, TC-F11-10 |
 | AC-F11-02 | TC-F11-02 |
 | AC-F11-03 | TC-F11-03 |
@@ -258,10 +262,10 @@ Counts per feature (AC / TC) and coverage:
 | F-07 | 12 | 17 | 12/12 | 17/17 | none |
 | F-08 | 9 | 13 | 9/9 | 13/13 | none |
 | F-09 | 9 | 16 | 9/9 | 16/16 | none |
-| F-10 | 10 | 13 | 10/10 | 13/13 | none |
+| F-10 | 10 | 17 | 10/10 | 17/17 | none |
 | F-11 | 9 | 11 | 9/9 | 11/11 | none |
 | System | – | 9 | – | 9/9 (TC-INT-08 → AC-F06-01, AC-F07-05, AC-F08-01, AC-F09-05, AC-F10-03, AC-F11-07; TC-INT-09 → AC-F06-04/05, AC-F08-04, AC-F09-08, AC-F10-05, AC-F11-04/08; TC-E2E-06 → AC-F06-10, AC-F08-09, AC-F09-09; TC-E2E-07 → AC-F07-12, AC-F10-10, AC-F11-09; TC-MAN-03 → AC-F06-10, AC-F07-12, AC-F08-09, AC-F09-09, AC-F10-10, AC-F11-09; TC-INT-10 → AC-F01-02; TC-INT-11 → AC-F01-04; TC-INT-12 → AC-F01-02, AC-F01-06; TC-INT-13 → AC-F01-04, AC-F01-07) | none |
-| **Total** | **59** | **91** | **59/59** | **91/91** | **none** |
+| **Total** | **59** | **95** | **59/59** | **95/95** | **none** |
 
 The four AC-F01 rows above are Sprint 1 ACs (in `../sprint-1/feature-specs.md`) covered by the PR #81 regression tests; they are not counted in the 59 Sprint 2 ACs.
 
@@ -284,3 +288,5 @@ Eligibility cap of 200 ids (D-13, confirmed); no eligibility import/CSV; raw vie
 | v0.3 | 2026-12-11 | Registered PR #81 guest-removal regression tests as TC-INT-10..13 bound to Sprint 1 AC-F01-02/04/06/07 (formerly ad-hoc TC-PR81-01..04): 59 AC / 85 TC, counts and consistency check updated; known-limitations notes added | PR #81 review round 2 |
 | v0.4 | 2026-12-11 | Recorded F-08's changed expected result for Sprint 1 TC-F03-04: `published→closed` is now allowed; other transitions remain unchanged | CHG-05, issue #76 |
 | v0.5 | 2026-12-11 | Registered TC-F09-15 (owner-detail contract) and TC-F08-13/TC-F09-16 (migrations 007/008 on older data); updated AC mappings and counts to 59 AC / 91 TC | Issue #76 review |
+| v0.6 | 2026-12-12 | Corrected TC-F10-08 to simulate unsupported mode at the Prisma read boundary; direct insertion conflicts with the database `CHECK (mode='identified')` constraint | CHG-07, issue #77 |
+| v0.7 | 2026-12-12 | Added TC-F10-14..17 for numeric unknown IDs, closed multi-page F-05 consistency, UI/API total equality and client timestamp formatting; updated AC mappings and planned counts to 59 AC / 95 TC | PR #84 review audit |
