@@ -170,3 +170,25 @@ test('TC-F10-10: owner opens raw responses, retries an error, paginates, and see
   await page.goto(`/owner/surveys/${emptySurvey.id}/responses`);
   await expect(page.getByTestId('raw-empty')).toHaveText('No responses yet');
 });
+
+test('TC-F10-16: rendered response total matches the responses API total', async ({ page }) => {
+  await loginAs(page, OWNER_EMAIL);
+  await page.goto(`/owner/surveys/${survey.id}`);
+  const viewerLink = page.getByRole('link', { name: /view raw responses/i });
+  await expect(viewerLink).toBeVisible();
+
+  const responsePromise = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      response.request().method() === 'GET' &&
+      url.pathname === `/api/owner/surveys/${survey.id}/responses`
+    );
+  });
+  await viewerLink.click();
+  const apiResponse = await responsePromise;
+
+  expect(apiResponse.status()).toBe(200);
+  const payload = await apiResponse.json();
+  expect(payload.total).toBe(21);
+  await expect(page.getByTestId('raw-total')).toHaveText(`${payload.total} responses`);
+});

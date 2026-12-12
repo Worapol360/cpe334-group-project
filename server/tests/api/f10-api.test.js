@@ -449,4 +449,14 @@ describe('F-10 Raw-response Access API Tests', () => {
     expect(unsupportedMode.status).toBe(409);
     expectNoResponseData(unsupportedMode.body);
   });
+
+  it('TC-F10-14: authenticated owner gets 404 for a nonexistent numeric survey ID', async () => {
+    const ownerCookie = await loginUser(OWNER1);
+
+    const res = await getRawResponses(999999999, ownerCookie);
+
+    expect(res.status).toBe(404);
+    expectNoResponseData(res.body);
+    expectNoPrivateFields(res.body);
+  });
 });

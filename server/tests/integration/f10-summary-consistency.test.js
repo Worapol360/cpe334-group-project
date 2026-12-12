@@ -214,6 +214,76 @@ describe('F-10 raw-response DB consistency and timestamps', () => {
     }
   });
 
+  it('TC-F10-15: closed survey raw counts across pages match F-05 response and per-option counts', async () => {
+    const survey = await createCrosscheckSurvey();
+    const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
+    const respondents = await Promise.all(
+      Array.from({ length: 21 }, (_, index) =>
+        prisma.user.create({
+          data: {
+            email: `f10-paged-respondent-${index + 1}@example.test`,
+            displayName: `F-10 Paged Respondent ${index + 1}`,
+            role: 'respondent',
+            passwordHash,
+          },
+        }),
+      ),
+    );
+
+    for (let index = 0; index < respondents.length; index += 1) {
+      const multiIndexes = index % 2 === 0 ? [0, 1] : [1, 2];
+      const submitted = await submitFixtureResponse(
+        survey,
+        respondents[index].email,
+        index % 3,
+        multiIndexes,
+      );
+      expect(submitted.status).toBe(201);
+    }
+
+    await prisma.survey.update({
+      where: { id: survey.id },
+      data: { status: 'closed', closedAt: new Date() },
+    });
+    const ownerCookie = await loginUser(OWNER1);
+    const getPage = (page) =>
+      request(app)
+        .get(`/api/owner/surveys/${survey.id}/responses`)
+        .query({ page, limit: 20 })
+        .set('Cookie', ownerCookie);
+    const [firstPage, secondPage, summary] = await Promise.all([
+      getPage(1),
+      getPage(2),
+      request(app).get(`/api/owner/surveys/${survey.id}/summary`).set('Cookie', ownerCookie),
+    ]);
+
+    expect(firstPage.status).toBe(200);
+    expect(secondPage.status).toBe(200);
+    expect(summary.status).toBe(200);
+    expect(firstPage.body).toMatchObject({ page: 1, limit: 20, total: 21 });
+    expect(secondPage.body).toMatchObject({ page: 2, limit: 20, total: 21 });
+    expect(firstPage.body.responses).toHaveLength(20);
+    expect(secondPage.body.responses).toHaveLength(1);
+    const rawResponses = [...firstPage.body.responses, ...secondPage.body.responses];
+    expect(rawResponses).toHaveLength(summary.body.summary.responseCount);
+
+    const rawCounts = new Map();
+    for (const response of rawResponses) {
+      for (const answer of response.answers) {
+        const optionIds =
+          answer.type === 'multi_select' ? answer.optionIds : [answer.optionId];
+        for (const optionId of optionIds) {
+          rawCounts.set(optionId, (rawCounts.get(optionId) || 0) + 1);
+        }
+      }
+    }
+    for (const question of summary.body.summary.questions) {
+      for (const option of question.options) {
+        expect(rawCounts.get(option.optionId) || 0).toBe(option.count);
+      }
+    }
+  });
+
   it('TC-F10-01 (time-zone regression): submittedAt remains within five seconds of the app clock in a non-UTC DB zone', async () => {
     const owner = await prisma.user.findUnique({ where: { email: OWNER1 } });
     const respondent = await prisma.user.findUnique({ where: { email: RESPONDENT1 } });
