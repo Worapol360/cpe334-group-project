@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 describe('F-10 raw-response policy unit tests', () => {
-  it('TC-F10-11: policy allows only the owning owner for published/closed identified surveys', async () => {
+  it('TC-F10-11: policy allows the owning owner for published/closed surveys (updated by F-12, see CHG-13)', async () => {
     const publication = await import('../../src/domain/publication.js');
     const canViewRawResponses = publication.canViewRawResponses;
     expect(canViewRawResponses).toBeTypeOf('function');
@@ -38,6 +38,12 @@ describe('F-10 raw-response policy unit tests', () => {
       canViewRawResponses({
         actor: owner,
         survey: { ...survey, mode: 'anonymous' },
+      }),
+    ).toBe(true);
+    expect(
+      canViewRawResponses({
+        actor: owner,
+        survey: { ...survey, mode: 'unsupported' },
       }),
     ).toBe(false);
   });

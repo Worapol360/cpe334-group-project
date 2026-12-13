@@ -32,7 +32,7 @@ export function canViewRawResponses({ actor, survey } = {}) {
     actor?.role === 'owner' &&
     actor.id === survey?.ownerId &&
     ['published', 'closed'].includes(survey?.status) &&
-    survey?.mode === 'identified'
+    ['identified', 'anonymous'].includes(survey?.mode)
   );
 }
 

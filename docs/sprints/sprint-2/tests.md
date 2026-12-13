@@ -3,7 +3,7 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.17 |
+| Version | v0.18 |
 | Date | 2026-12-13 |
 | Status | **Executed — Sprint 2 Release Candidate (`v0.2.0-sprint2`)** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
@@ -388,6 +388,17 @@ The related `DELETE /api/owner/surveys/{id}` and `PUT /api/owner/surveys/{id}/el
 
 Disposition: tracked in Issue #91 (`[S3] F-15 Hardening + system regression`), target: Sprint 3 hardening (F-15)
 
+### F-12 supersession note (2026-12-13)
+
+CHG-13 supersedes four F-12-affected Sprint 2 expectations while retaining their historical test rows:
+
+| Test | Superseded expectation | F-12 expectation | Unchanged |
+|---|---|---|---|
+| TC-F07-11 | Create-time `mode: "anonymous"` is ignored and stored as `identified` | Mode is honored and stored as `anonymous` | Client-supplied status remains ignored; new survey remains draft. |
+| TC-F10-08 | Anonymous mode returns 409 with no rows | Published/closed anonymous viewer returns 200 with answer-only rows | No identity, participation time, submitted time, or response ID is exposed; draft remains 409. |
+| TC-F10-13 | Simulated anonymous mode returns 409 | Simulated anonymous mode returns the answer-only viewer result | Non-numeric/other-owner 404 behavior and no-identity assertion remain. |
+| TC-F10-11 | Anonymous mode is denied by the viewer policy | Anonymous mode is allowed for the owning Owner on published/closed surveys | Draft and unsupported-mode denial remain; owner and role restrictions remain. |
+
 ## 9. Revision history
 
 | Version | Date | Change | Reason |
@@ -409,6 +420,7 @@ Disposition: tracked in Issue #91 (`[S3] F-15 Hardening + system regression`), t
 | v0.15 | 2026-12-13 | Recorded Sprint 2 execution summary (266/266 automated tests passing in CI Run `49074172745` on `sprint2-staging` @ `3036777`), linked concurrent-delete follow-up to Issue #91, and cross-referenced `release-evidence.md` | Issue #79 (S2-06 release) |
 | v0.16 | 2026-12-13 | Addressed PR #94 review findings: marked `TC-E2E-12` (`e2e/f02.spec.js`, commit `5319f99`) as implemented/passing, confirmed CHG-06, and corrected migration list to 7 migrations (`001, 002, 004–008`) | PR #94 review |
 | v0.17 | 2026-12-13 | Addressed PR #94 re-review: updated §2 counts to 21/107, updated §3 Issue #78 status from Planned to Executed — Pass, and checked off §4 Definition of Done with evidence references | PR #94 re-review |
+| v0.18 | 2026-12-13 | Recorded F-12 supersession notes for TC-F07-11 and TC-F10-08/11/13 without rewriting Sprint 2 test history | CHG-13, Issue #88 |
 
 ## 10. Sprint 2 execution summary (`v0.2.0-sprint2`)
 

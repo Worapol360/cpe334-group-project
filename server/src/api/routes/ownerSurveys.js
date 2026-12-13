@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../../persistence/prisma.js';
 import {
   createSurveyWithQuestions,
+  updateSurveyMode,
   listSurveysByOwner,
   findSurveyScope,
   findSurveyById,
@@ -11,9 +12,9 @@ import {
   duplicateSurveyAsDraft,
   deleteSurveyIfDraft,
 } from '../../persistence/surveys.js';
-import { findRawResponsesPage } from '../../persistence/responses.js';
+import { findRawAnonymousResponsesPage, findRawResponsesPage } from '../../persistence/responses.js';
 import { loadSummaryCounts } from '../../persistence/summaries.js';
-import { validateSurveyInput } from '../../domain/survey.js';
+import { validateSurveyInput, validateSurveyMode } from '../../domain/survey.js';
 import { canViewRawResponses, publishSurvey } from '../../domain/publication.js';
 import { aggregate } from '../../domain/summary.js';
 import {
@@ -29,6 +30,43 @@ export const ownerSurveysRouter = Router();
 
 ownerSurveysRouter.use(loadSession);
 ownerSurveysRouter.use(requireRole('owner'));
+
+function projectQuestions(questions) {
+  return questions.map((question) => ({
+    id: question.id,
+    surveyId: question.surveyId,
+    position: question.position,
+    text: question.text,
+    type: question.type,
+    minSelections: question.minSelections,
+    maxSelections: question.maxSelections,
+    options: question.options.map((option) => ({
+      id: option.id,
+      questionId: option.questionId,
+      position: option.position,
+      label: option.label,
+    })),
+  }));
+}
+
+function projectCreatedSurvey(survey) {
+  return {
+    id: survey.id,
+    ownerId: survey.ownerId,
+    title: survey.title,
+    description: survey.description,
+    status: survey.status,
+    mode: survey.mode,
+    eligibilityMode: survey.eligibilityMode,
+    createdAt: survey.createdAt,
+    publishedAt: survey.publishedAt,
+    closedAt: survey.closedAt,
+    questions: projectQuestions(survey.questions),
+    eligibilities: survey.eligibilities.map((entry) => ({
+      respondentId: entry.respondentId,
+    })),
+  };
+}
 
 /**
  * F-06 scope rule: an unknown id, a non-numeric id and another owner's survey
@@ -112,16 +150,60 @@ ownerSurveysRouter.get(
       return;
     }
 
-    const { eligibilityMode, eligibilities, ...surveyFields } = survey;
     res.status(200).json({
       survey: {
-        ...surveyFields,
+        id: survey.id,
+        ownerId: survey.ownerId,
+        title: survey.title,
+        description: survey.description,
+        status: survey.status,
+        mode: survey.mode,
+        createdAt: survey.createdAt,
+        publishedAt: survey.publishedAt,
+        closedAt: survey.closedAt,
+        questions: projectQuestions(survey.questions),
         eligibility: {
-          mode: eligibilityMode,
-          respondentIds: eligibilities.map((entry) => entry.respondentId),
+          mode: survey.eligibilityMode,
+          respondentIds: survey.eligibilities.map((entry) => entry.respondentId),
         },
       },
     });
+  }),
+);
+
+ownerSurveysRouter.patch(
+  '/:id/mode',
+  asyncHandler(async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+    const surveyId = Number(req.params.id);
+    if (!Number.isSafeInteger(surveyId)) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    const modeResult = validateSurveyMode(req.body?.mode);
+    if (!modeResult.valid) {
+      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', modeResult.fields));
+      return;
+    }
+
+    const result = await updateSurveyMode(prisma, {
+      surveyId,
+      ownerId: req.user.id,
+      mode: modeResult.mode,
+    });
+    if (result.outcome === 'not_found') {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+    if (result.outcome === 'conflict') {
+      sendNotDraft(res);
+      return;
+    }
+    res.status(200).json({ survey: result.survey });
   }),
 );
 
@@ -240,49 +322,75 @@ ownerSurveysRouter.get(
     }
 
     const { page, limit } = pagination;
-    const result = await findRawResponsesPage(prisma, {
+    const paginationArgs = {
       surveyId,
       ownerId: req.user.id,
       skip: (page - 1) * limit,
       take: limit,
-    });
-    const responses = result.responses.map((response) => ({
-      responseId: response.id,
-      submittedAt: response.submittedAt.toISOString(),
-      respondent: {
-        id: response.respondent.id,
-        displayName: response.respondent.displayName,
-        email: response.respondent.email,
-      },
-      answers: response.answers.map((answer) => {
-        const common = {
-          questionId: answer.questionId,
-          questionText: answer.question.text,
-          type: answer.question.type,
-        };
-        if (answer.question.type === 'free_text') {
-          return { ...common, text: answer.textValue };
-        }
-        if (answer.question.type === 'rating') {
-          return { ...common, ratingValue: answer.ratingValue };
-        }
-        if (answer.question.type === 'single_choice') {
-          return {
-            ...common,
-            optionId: answer.optionId,
-            optionLabel: answer.option?.label ?? null,
-          };
-        }
-        if (answer.question.type === 'multi_select') {
-          return {
-            ...common,
-            optionIds: answer.answerOptions.map((selection) => selection.optionId),
-            optionLabels: answer.answerOptions.map((selection) => selection.option.label),
-          };
-        }
-        throw new Error(`Unsupported response question type: ${answer.question.type}`);
-      }),
-    }));
+    };
+    const result = survey.mode === 'anonymous'
+      ? await findRawAnonymousResponsesPage(prisma, paginationArgs)
+      : await findRawResponsesPage(prisma, paginationArgs);
+    const responses = survey.mode === 'anonymous'
+      ? result.responses.map((response) => ({
+          answers: response.answers.map((answer) => {
+            const common = {
+              questionId: answer.questionId,
+              questionText: answer.question.text,
+              type: answer.question.type,
+            };
+            if (answer.question.type === 'free_text') return { ...common, text: answer.textValue };
+            if (answer.question.type === 'rating') return { ...common, ratingValue: answer.ratingValue };
+            if (answer.question.type === 'single_choice') {
+              return { ...common, optionId: answer.optionId, optionLabel: answer.option?.label ?? null };
+            }
+            if (answer.question.type === 'multi_select') {
+              return {
+                ...common,
+                optionIds: answer.answerOptions.map((selection) => selection.optionId),
+                optionLabels: answer.answerOptions.map((selection) => selection.option.label),
+              };
+            }
+            throw new Error(`Unsupported response question type: ${answer.question.type}`);
+          }),
+        }))
+      : result.responses.map((response) => ({
+          responseId: response.id,
+          submittedAt: response.submittedAt.toISOString(),
+          respondent: {
+            id: response.respondent.id,
+            displayName: response.respondent.displayName,
+            email: response.respondent.email,
+          },
+          answers: response.answers.map((answer) => {
+            const common = {
+              questionId: answer.questionId,
+              questionText: answer.question.text,
+              type: answer.question.type,
+            };
+            if (answer.question.type === 'free_text') {
+              return { ...common, text: answer.textValue };
+            }
+            if (answer.question.type === 'rating') {
+              return { ...common, ratingValue: answer.ratingValue };
+            }
+            if (answer.question.type === 'single_choice') {
+              return {
+                ...common,
+                optionId: answer.optionId,
+                optionLabel: answer.option?.label ?? null,
+              };
+            }
+            if (answer.question.type === 'multi_select') {
+              return {
+                ...common,
+                optionIds: answer.answerOptions.map((selection) => selection.optionId),
+                optionLabels: answer.answerOptions.map((selection) => selection.option.label),
+              };
+            }
+            throw new Error(`Unsupported response question type: ${answer.question.type}`);
+          }),
+        }));
 
     res.status(200).json({ responses, page, limit, total: result.total });
   }),
@@ -327,14 +435,21 @@ ownerSurveysRouter.post(
       return;
     }
 
+    const modeResult = validateSurveyMode(req.body?.mode, { allowMissing: true });
+    if (!modeResult.valid) {
+      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', modeResult.fields));
+      return;
+    }
+
     const survey = await createSurveyWithQuestions(prisma, {
       ownerId: req.user.id,
       title: result.title,
       description: result.description,
       questions: result.questions,
+      mode: modeResult.mode,
     });
 
-    res.status(201).json({ survey });
+    res.status(201).json({ survey: projectCreatedSurvey(survey) });
   }),
 );
 

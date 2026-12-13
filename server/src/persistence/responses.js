@@ -4,6 +4,7 @@
  * Implements atomic transactional creation of responses with answers,
  * and scoped response queries.
  */
+import { randomUUID } from 'node:crypto';
 import { isRespondentEligible } from '../domain/survey.js';
 
 export class DuplicateResponseError extends Error {
@@ -48,7 +49,7 @@ export async function createResponseWithAnswers(
       // Intentional row lock: submissions serialize with close, so none can pass the published
       // check after close commits; concurrent submissions for this survey queue here.
       const [survey] = await tx.$queryRaw`
-        SELECT id, status, eligibility_mode
+        SELECT id, status, mode, eligibility_mode
         FROM surveys
         WHERE id = ${surveyId}
         FOR UPDATE
@@ -71,9 +72,13 @@ export async function createResponseWithAnswers(
       }
       if (survey.status !== 'published') throw new SurveyNotOpenError();
 
-      const existing = await tx.response.findUnique({
-        where: { surveyId_respondentId: { surveyId, respondentId } },
-      });
+      const existing = survey.mode === 'anonymous'
+        ? await tx.participation.findUnique({
+            where: { surveyId_respondentId: { surveyId, respondentId } },
+          })
+        : await tx.response.findUnique({
+            where: { surveyId_respondentId: { surveyId, respondentId } },
+          });
       if (existing) {
         throw new DuplicateResponseError(
           'You have already submitted a response to this survey',
@@ -91,6 +96,41 @@ export async function createResponseWithAnswers(
       });
       const validation = validateAnswers(surveyWithQuestions);
       if (!validation.valid) throw new ResponseValidationError(validation.fields);
+
+      if (survey.mode === 'anonymous') {
+        await tx.participation.create({
+          data: { surveyId, respondentId, participatedAt: new Date() },
+        });
+        const anonymousResponse = await tx.anonymousResponse.create({
+          data: {
+            id: randomUUID(),
+            surveyId,
+            displayOrderKey: randomUUID(),
+          },
+        });
+
+        for (const ans of validation.answers) {
+          const created = await tx.anonymousAnswer.create({
+            data: {
+              id: randomUUID(),
+              anonymousResponseId: anonymousResponse.id,
+              questionId: ans.questionId,
+              optionId: ans.optionId !== undefined && ans.optionId !== null ? ans.optionId : null,
+              ratingValue: ans.ratingValue !== undefined && ans.ratingValue !== null ? ans.ratingValue : null,
+              textValue: typeof ans.text === 'string' ? ans.text : null,
+            },
+          });
+          if (Array.isArray(ans.optionIds) && ans.optionIds.length > 0) {
+            for (const optionId of ans.optionIds) {
+              await tx.anonymousAnswerOption.create({
+                data: { anonymousAnswerId: created.id, optionId },
+              });
+            }
+          }
+        }
+
+        return { mode: 'anonymous' };
+      }
 
       // 1. Create response record (UNIQUE(survey_id, respondent_id) enforced by DB)
       const response = await tx.response.create({
@@ -140,23 +180,50 @@ export async function createResponseWithAnswers(
 
 export async function findResponseHistoryPage(prisma, { respondentId, skip, take }) {
   const where = { respondentId };
-  const total = await prisma.response.count({ where });
+  const [identifiedTotal, anonymousTotal] = await Promise.all([
+    prisma.response.count({ where }),
+    prisma.participation.count({ where }),
+  ]);
+  const total = identifiedTotal + anonymousTotal;
   if (skip >= total) return { total, rows: [] };
 
-  const rows = await prisma.response.findMany({
-    where,
-    orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
-    skip,
-    take,
-    select: {
-      id: true,
-      respondentId: true,
-      surveyId: true,
-      submittedAt: true,
-      survey: { select: { title: true } },
-    },
+  const windowSize = skip + take;
+  const [identified, anonymous] = await Promise.all([
+    prisma.response.findMany({
+      where,
+      orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+      take: windowSize,
+      select: {
+        id: true,
+        respondentId: true,
+        surveyId: true,
+        submittedAt: true,
+        survey: { select: { title: true } },
+      },
+    }),
+    prisma.participation.findMany({
+      where,
+      orderBy: [{ participatedAt: 'desc' }, { surveyId: 'desc' }],
+      take: windowSize,
+      select: {
+        surveyId: true,
+        participatedAt: true,
+        survey: { select: { title: true } },
+      },
+    }),
+  ]);
+  const rows = [
+    ...identified.map((row) => ({ ...row, mode: 'identified' })),
+    ...anonymous.map((row) => ({ ...row, mode: 'anonymous' })),
+  ].sort((left, right) => {
+    const leftTime = left.mode === 'anonymous' ? left.participatedAt : left.submittedAt;
+    const rightTime = right.mode === 'anonymous' ? right.participatedAt : right.submittedAt;
+    const byTime = new Date(rightTime).getTime() - new Date(leftTime).getTime();
+    if (byTime) return byTime;
+    if (left.mode === 'identified' && right.mode === 'identified') return right.id - left.id;
+    return right.surveyId - left.surveyId;
   });
-  return { total, rows };
+  return { total, rows: rows.slice(skip, skip + take) };
 }
 
 export async function findResponseForRespondent(prisma, id, respondentId) {
@@ -221,6 +288,13 @@ export async function findResponseBySurveyAndRespondent(prisma, surveyId, respon
   });
 }
 
+export async function participationExists(prisma, surveyId, respondentId) {
+  return prisma.participation.findUnique({
+    where: { surveyId_respondentId: { surveyId, respondentId } },
+    select: { surveyId: true },
+  });
+}
+
 export async function findRawResponsesPage(prisma, { surveyId, ownerId, skip, take }) {
   const where = {
     surveyId,
@@ -266,6 +340,37 @@ export async function findRawResponsesPage(prisma, { surveyId, ownerId, skip, ta
               optionId: true,
               option: { select: { label: true } },
             },
+          },
+        },
+      },
+    },
+  });
+  return { total, responses };
+}
+
+export async function findRawAnonymousResponsesPage(prisma, { surveyId, ownerId, skip, take }) {
+  const where = { surveyId, survey: { is: { ownerId } } };
+  const total = await prisma.anonymousResponse.count({ where });
+  if (skip >= total) return { total, responses: [] };
+
+  const responses = await prisma.anonymousResponse.findMany({
+    where,
+    orderBy: { displayOrderKey: 'asc' },
+    skip,
+    take,
+    select: {
+      answers: {
+        orderBy: { questionId: 'asc' },
+        select: {
+          questionId: true,
+          textValue: true,
+          optionId: true,
+          ratingValue: true,
+          question: { select: { text: true, type: true } },
+          option: { select: { label: true } },
+          answerOptions: {
+            orderBy: { optionId: 'asc' },
+            select: { optionId: true, option: { select: { label: true } } },
           },
         },
       },

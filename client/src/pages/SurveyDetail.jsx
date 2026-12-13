@@ -17,6 +17,7 @@ export default function SurveyDetail() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
+  const [anonymousConfirmation, setAnonymousConfirmation] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -197,6 +198,12 @@ export default function SurveyDetail() {
         body: { answers: formattedAnswers },
       });
 
+      if (survey?.mode === 'anonymous' && res?.mode === 'anonymous') {
+        setMyResponseId(true);
+        setAnonymousConfirmation(true);
+        return;
+      }
+
       if (res?.response?.id) {
         navigate(`/responses/${res.response.id}`);
       }
@@ -314,7 +321,27 @@ export default function SurveyDetail() {
               </div>
             )}
 
+            {anonymousConfirmation && survey.mode === 'anonymous' && (
+              <div data-testid="anonymous-confirmation" role="status">
+                Your response was recorded.
+              </div>
+            )}
+
             <form onSubmit={handleSubmit}>
+              {survey.mode === 'anonymous' && (
+                <p
+                  data-testid="anonymous-notice"
+                  style={{
+                    background: '#eff6ff',
+                    border: '1px solid #bfdbfe',
+                    borderRadius: '6px',
+                    color: '#1e3a8a',
+                    padding: '1rem',
+                  }}
+                >
+                  This survey is anonymous. Your answers are stored separately from your participation record; your identity is not shown with your answers.
+                </p>
+              )}
               <h2>Questions ({survey.questions?.length || 0})</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', marginTop: '1rem' }}>
                 {survey.questions &&

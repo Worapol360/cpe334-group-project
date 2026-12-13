@@ -200,7 +200,7 @@ describe('F-02 Survey Creation API Tests', () => {
     expect(respondentGet.status).toBe(403);
   });
 
-  it('TC-F02-11: ignores client-supplied ownerId and status (always creates draft for session user)', async () => {
+  it('TC-F02-11: ignores client-supplied ownerId and status (updated by F-12, see CHG-13)', async () => {
     const cookieOwner1 = await loginUser(OWNER1);
     const owner1User = await prisma.user.findUnique({ where: { email: OWNER1 } });
     const owner2User = await prisma.user.findUnique({ where: { email: OWNER2 } });
@@ -220,7 +220,7 @@ describe('F-02 Survey Creation API Tests', () => {
     expect(res.status).toBe(201);
     expect(res.body.survey.ownerId).toBe(owner1User.id);
     expect(res.body.survey.status).toBe('draft');
-    expect(res.body.survey.mode).toBe('identified');
+    expect(res.body.survey.mode).toBe('anonymous');
   });
 
   it('TC-F02-12: transaction rollback on error leaves zero orphaned rows', async () => {
