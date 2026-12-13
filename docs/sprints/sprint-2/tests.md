@@ -3,13 +3,13 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.14 |
+| Version | v0.17 |
 | Date | 2026-12-13 |
-| Status | **Draft** |
+| Status | **Executed — Sprint 2 Release Candidate (`v0.2.0-sprint2`)** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `feature-specs.md`, `api-spec.md`, `ui-spec.md` (this folder); `../sprint-1/tests.md` (Sprint 1 STS + Product DoD; TC-F03-04 expectation updated per F-08) |
 
-Feature-level test specifications (STS) are in §5, system-level tests in §3, the Sprint 2 Definition of Done in §4 and the **Consistency check** in §6. Sprint 1 test coverage remains unchanged except for the TC-F03-04 transition expectation revised by F-08 (CHG-05); every Sprint 2 feature names its protecting Sprint 1 tests. PR #81 registers four Sprint 1 F-01 regression tests (TC-INT-10..13, §3) bound to Sprint 1 ACs. Issue #78 adds TC-INT-14..20 and TC-E2E-08..12; these are planned and have not been run.
+Feature-level test specifications (STS) are in §5, system-level tests in §3, the Sprint 2 Definition of Done in §4 and the **Consistency check** in §6. Sprint 1 test coverage remains unchanged except for the TC-F03-04 transition expectation revised by F-08 (CHG-05); every Sprint 2 feature names its protecting Sprint 1 tests. PR #81 registers four Sprint 1 F-01 regression tests (TC-INT-10..13, §3) bound to Sprint 1 ACs. Issue #78 adds TC-INT-14..20 and TC-E2E-08..12; all automated cases have been executed and passed (see §10, CI Run `49074172745`).
 
 ## 1. Conventions
 
@@ -31,8 +31,8 @@ Feature-level test specifications (STS) are in §5, system-level tests in §3, t
 | F-09 | 9 | 16 |
 | F-10 | 10 | 17 |
 | F-11 | 9 | 11 |
-| System (Sprint 2 extension of TEST-01 + PR #81 Sprint 1 F-01 regression + Issue #78) | – | 20 |
-| **Total** | **59** | **106** |
+| System (Sprint 2 extension of TEST-01 + PR #81 Sprint 1 F-01 regression + Issue #78) | – | 21 |
+| **Total** | **59** | **107** |
 
 ## 3. System-level tests (Sprint 2)
 
@@ -55,14 +55,14 @@ PR #81 regression tests (Sprint 1 F-01; ad-hoc `TC-PR81-01..04` in `server/tests
 
 ### System tests (Issue #78)
 
-All cases below are **Planned (not run)**. Use the existing API/DB test harness and Playwright setup; do not change any source or test file as part of this test-contract change.
+All automated cases below (`TC-INT-14..20`, `TC-E2E-08..12`) are **Executed — Pass** in CI Run `49074172745` (`sprint2-staging` @ `3036777`, PR #86; see §10 for pass/fail/skip counts).
 
 | Test | Level | ACs covered | Preconditions | Steps | Expected result |
 |---|---|---|---|---|---|
-| TC-INT-14 | API/DB | AC-F01-04; AC-F03-05; AC-F04-09; AC-F06-04/05; AC-F07-01/03; AC-F08-04; AC-F09-04/05/08; AC-F10-05; AC-F11-01/04/08 | Reset real test DB; owner1 owns a draft and published survey; owner2 owns a separate draft and published survey; eligible and non-eligible respondents; one respondent response for F-11 detail. Use valid bodies so only authorization/visibility is tested. | Run the data-driven endpoint × caller matrix below. Issue one independent assertion per row. For each denied mutation, snapshot affected survey/question/option/eligibility/response/answer rows before the request and compare after; exclude session-activity bookkeeping. Recursively verify denied bodies have no resource data. | Each row has its stated status and visibility outcome. Denied mutations leave feature/business rows unchanged. CHG-06 remains pending teammate confirmation, so its respondents-list assertions are not approved until confirmed. |
+| TC-INT-14 | API/DB | AC-F01-04; AC-F03-05; AC-F04-09; AC-F06-04/05; AC-F07-01/03; AC-F08-04; AC-F09-04/05/08; AC-F10-05; AC-F11-01/04/08 | Reset real test DB; owner1 owns a draft and published survey; owner2 owns a separate draft and published survey; eligible and non-eligible respondents; one respondent response for F-11 detail. Use valid bodies so only authorization/visibility is tested. | Run the data-driven endpoint × caller matrix below. Issue one independent assertion per row. For each denied mutation, snapshot affected survey/question/option/eligibility/response/answer rows before the request and compare after; exclude session-activity bookkeeping. Recursively verify denied bodies have no resource data. | Each row has its stated status and visibility outcome. Denied mutations leave feature/business rows unchanged. CHG-06 respondents-list assertions are confirmed as part of `v0.2.0-sprint2` (PR #94 review). |
 | TC-INT-15 | API/DB | AC-F06-01; AC-F07-01/02/03/05/09; AC-F08-01/05/06/07; AC-F09-02/04/05/09; AC-F10-01/03; AC-F11-01/05/07 | Clean seeded DB; owner1, eligible respondent1 and non-eligible respondent2; real test DB. CHG-06 create-time eligibility contract confirmed. | Owner creates a survey with all four question types and selected eligibility, edits its draft (F-06), then publishes. Respondent1 lists/opens/submits one valid answer to every type; respondent2 lists, opens by URL and attempts submission. Owner reads F-05 summary and F-10 raw responses; closes the survey. Respondent1 tries a new submission, then opens response history; owner reopens the summary. | Eligible submission succeeds; non-eligible survey is absent from list and detail/submit return 404. Before close, F-05 `responseCount` = F-10 `total` = response-row count. Close persists `closed_at`; later submission returns 409 `SURVEY_NOT_OPEN` and writes no response/answer rows. History retains the accepted response and owner summary still opens with unchanged counts. |
 | TC-INT-16 | API/DB | AC-F04-04; AC-F06-01/02/11; AC-F08-02/05; AC-F03-01/02 | Real test DB; separate draft/published fixtures and fresh respondent sessions; capture starting rows and timestamps. | (1) Race close against one valid submit, repeated enough to cover either ordering. (2) Send two simultaneous submissions by the same respondent to one published survey. (3) On a draft, race publish against edit; on a separate draft, race publish against delete. Assert the final database state against the allowed outcomes, not request timing. | (1) A submit linearized after close returns 409 with no new rows; no accepted response has `submitted_at > closed_at`. A submit committed before close may succeed and remains readable. (2) Exactly one response row; one request succeeds and the other returns 409 `DUPLICATE_RESPONSE`. (3) Publish-vs-edit: final status is `published`; edit is either 200 with final content equal to the full edited content (edit serialized before publish), or 409 with final content equal to the original content (publish first); never accept an edit applied after publication with 200. Publish-vs-delete: exactly one winner—delete returns 200/204 and publish returns 404, or publish returns 200 and delete returns 409; the survey cannot end both deleted and published. |
-| TC-INT-17 | API/DB | AC-F01-05/12/13/14/15/19; AC-F06-05; AC-F09-08; AC-F10-05; AC-F11-04/08 | Valid Owner and Respondent sessions and real test DB; each protected Sprint 2 route family has a valid fixture/request. `server/tests/unit/f01-unit.test.js` exercises `isSessionExpired(session, { now, idleMinutes, absoluteMinutes })` with in-memory `createdAt` / `lastActivityAt` fixtures; it does not update API session rows. | Follow the policy and boundary cases in `docs/lab7/chg-03-change-request.md`. Use existing `loginUser` / `cookieFrom` in `server/tests/integration/system.test.js` to obtain session cookies. There is no shared DB/clock helper for API-level idle/absolute expiry or renewal. This integration test uses a local helper in the new test file that updates the session's timestamps (`created_at`, `last_activity_at`; Prisma fields `createdAt`, `lastActivityAt` from `server/prisma/schema.prisma`) through the test DB; no source change. For each F-06..F-11 route family, test an idle-expired session by backdating `last_activity_at`, an absolute-expired session by backdating `created_at` while keeping `last_activity_at` recent, then a valid near-idle session; verify a successful request renews `last_activity_at` before a subsequent request. | Both expired-session cases on each protected route family return 401 `UNAUTHENTICATED` in the standard error envelope, with no feature data. A near-idle session remains usable after renewal; session policy thresholds and absolute-expiry behavior are exactly those in Lab 7 ACs. Include the respondents-list route once CHG-06 is confirmed. |
+| TC-INT-17 | API/DB | AC-F01-05/12/13/14/15/19; AC-F06-05; AC-F09-08; AC-F10-05; AC-F11-04/08 | Valid Owner and Respondent sessions and real test DB; each protected Sprint 2 route family has a valid fixture/request. `server/tests/unit/f01-unit.test.js` exercises `isSessionExpired(session, { now, idleMinutes, absoluteMinutes })` with in-memory `createdAt` / `lastActivityAt` fixtures; it does not update API session rows. | Follow the policy and boundary cases in `docs/lab7/chg-03-change-request.md`. Use existing `loginUser` / `cookieFrom` in `server/tests/integration/system.test.js` to obtain session cookies. There is no shared DB/clock helper for API-level idle/absolute expiry or renewal. This integration test uses a local helper in the new test file that updates the session's timestamps (`created_at`, `last_activity_at`; Prisma fields `createdAt`, `lastActivityAt` from `server/prisma/schema.prisma`) through the test DB; no source change. For each F-06..F-11 route family, test an idle-expired session by backdating `last_activity_at`, an absolute-expired session by backdating `created_at` while keeping `last_activity_at` recent, then a valid near-idle session; verify a successful request renews `last_activity_at` before a subsequent request. | Both expired-session cases on each protected route family return 401 `UNAUTHENTICATED` in the standard error envelope, with no feature data. A near-idle session remains usable after renewal; session policy thresholds and absolute-expiry behavior are exactly those in Lab 7 ACs. Include the respondents-list route (CHG-06 confirmed in PR #94). |
 | TC-INT-18 | API/DB | AC-F01-09; AC-F06-09; AC-F09-08; AC-F10-05; AC-F11-04 | Exercise each new F-06..F-11 API route with representative 4xx conditions and safely injected 5xx handler failures where supported; capture JSON response bodies only. | Recursively scan every 4xx/5xx body from the new endpoints for stack traces and SQL statements/fragments; also check standard error-envelope shape and absence of feature data on denied requests. | No response body exposes a stack trace or SQL. Errors use the SDS envelope and safe codes/messages; no stack, query text or resource data is returned. |
 | TC-INT-19 | API/DB | AC-F03-01/02; AC-F06-01/02 | Real test DB; owner session; 20 fresh valid draft surveys with four question types; no concurrent delete or second publish | For each fresh draft, concurrently send a valid full-definition edit and publish request; repeat 20 times and reload each final survey from the DB. | Publish returns 200 every time and final status is `published`. Edit returns 200 only when final title/questions/options match the edited definition, or 409 when final content remains original; no partial definition is persisted. |
 | TC-INT-20 | API/DB | AC-F03-01/02; AC-F06-01/02 | Real test DB; Owner sessions; a valid draft with four question types | Deterministically delete the draft immediately before the real conditional publish update; also check second publish, a deleted/non-existent id, another Owner's F-03 publish, and an F-06 request by another Owner. | Delete winner → publish 404 `NOT_FOUND`, with no survey or questions remaining. Existing published survey → second publish 409. Missing id → 404. Other Owner publish retains F-03's 403; other Owner F-06 duplicate → 404. |
@@ -70,7 +70,7 @@ All cases below are **Planned (not run)**. Use the existing API/DB test harness 
 | TC-E2E-09 | E2E (Playwright) | AC-F07-12; AC-F11-01/09 | Published survey with free_text and multi_select questions; eligible Respondent session. | Respondent submits both answer types in the UI, opens response history, and opens the submitted response detail. | Submission succeeds; history contains the response and links to detail; free_text and multi_select answers are displayed correctly in the respondent's own response. |
 | TC-E2E-10 | E2E (Playwright) | AC-F10-03/10 | Owner survey with at least one free_text and one multi_select response; owner session. | Open the raw-response viewer and the F-05 summary for the same quiescent survey. | Viewer response total matches summary `responseCount`; raw answer is visible only in the raw viewer, while summary shows aggregate counts/`answerCount` and no raw text. |
 | TC-E2E-11 | E2E (Playwright) | AC-F09-04/09 | Published selected-eligibility survey; eligible and non-eligible Respondent accounts. | Log in as non-eligible respondent; inspect the survey list and directly open the survey URL. | Survey is absent from the list; direct navigation renders the standard not-found state and exposes no survey details. |
-| TC-E2E-12 | E2E (Playwright) | AC-F02-09 (Sprint 1); TC-F02-13 contract | Test file: `e2e/f02.spec.js` (not present in the current workspace; this task is docs-only). Owner logged in; create form available. | The Playwright test title must contain both `TC-F02-13` and `TC-E2E-12`. Open the survey creation form; submit a valid survey; verify the detail page shows the saved survey and the owner list shows its row. Submit an invalid form and inspect validation. | Valid survey is saved and visible in detail/list; invalid fields show inline errors and no invalid survey is created. This specifies Sprint 1 TC-F02-13 without creating the test file. |
+| TC-E2E-12 | E2E (Playwright) | AC-F02-09 (Sprint 1); TC-F02-13 contract | Implemented in `e2e/f02.spec.js` (commit `5319f99`). Owner logged in; create form available. | The Playwright test title contains both `TC-F02-13` and `TC-E2E-12`. Open the survey creation form; submit a valid survey; verify the detail page shows the saved survey and the owner list shows its row. Submit an invalid form and inspect validation. | Valid survey is saved and visible in detail/list; invalid fields show inline errors and no invalid survey is created. **Executed — Pass** (included in the 43-test Playwright E2E suite in CI Run `49074172745`). |
 
 #### TC-INT-14 permission matrix
 
@@ -139,28 +139,28 @@ The route/status expectations below follow system-SDS §7. Use a separate fixtur
 | `GET /api/responses/{id}` (respondent's response) | Owner (own) | 403 |
 | `GET /api/responses/{id}` (respondent's response) | Owner (other) | 403 |
 
-**TO CONFIRM — CHG-06:** the respondents-list endpoint, response shape and 401/403/200 role matrix are now recorded in system-SDS §§6.1 and 7, matching the API contract. CHG-06 remains pending teammate confirmation; do not treat the endpoint or create-time eligibility in TC-INT-15 / TC-E2E-08 as approved until that confirmation is recorded.
+**CHG-06 status (Confirmed):** the respondents-list endpoint (`GET /api/owner/surveys/respondents`), response shape, 401/403/200 role matrix, and create-time eligibility picker in `TC-INT-15` / `TC-E2E-08` are confirmed as part of `v0.2.0-sprint2` (PR #94 review, 2026-12-13) and aligned with system-SDS §§6.1 and 7.
 
 #### Sprint 1 regression statement
 
-Run the unchanged Sprint 1 suites protecting F-01..F-05 and Lab 7 alongside the Sprint 2 tests: `server/tests/unit/f01-unit.test.js` and `server/tests/api/f01-api.test.js` (F-01); `server/tests/unit/f02-unit.test.js` and `server/tests/api/f02-api.test.js` (F-02); `server/tests/unit/f03-unit.test.js` and `server/tests/api/f03-api.test.js` (F-03); `server/tests/unit/f04-unit.test.js` and `server/tests/api/f04-api.test.js` (F-04); `server/tests/unit/f05-unit.test.js` and `server/tests/api/f05-api.test.js` (F-05); `server/tests/integration/system.test.js`; and `e2e/f01.spec.js`, `e2e/f03.spec.js`, `e2e/f04.spec.js`, `e2e/f05.spec.js`, `e2e/system.spec.js`, and `e2e/system-f01.spec.js`. Lab 7 session lifecycle remains protected by `server/tests/api/f01-api.test.js` (TC-F01-16..23 contract) and `server/tests/integration/system.test.js` (TC-INT-04); reuse its `loginUser` / `cookieFrom` session setup and timestamp-fixture pattern. **None of these existing suites may be modified or disabled.** Record baseline pass/fail/skip counts as **to be filled from the run** for unit, API+integration, and E2E layers; this documentation-only task does not run them.
+Run the unchanged Sprint 1 suites protecting F-01..F-05 and Lab 7 alongside the Sprint 2 tests: `server/tests/unit/f01-unit.test.js` and `server/tests/api/f01-api.test.js` (F-01); `server/tests/unit/f02-unit.test.js` and `server/tests/api/f02-api.test.js` (F-02); `server/tests/unit/f03-unit.test.js` and `server/tests/api/f03-api.test.js` (F-03); `server/tests/unit/f04-unit.test.js` and `server/tests/api/f04-api.test.js` (F-04); `server/tests/unit/f05-unit.test.js` and `server/tests/api/f05-api.test.js` (F-05); `server/tests/integration/system.test.js`; and `e2e/f01.spec.js`, `e2e/f02.spec.js`, `e2e/f03.spec.js`, `e2e/f04.spec.js`, `e2e/f05.spec.js`, `e2e/system.spec.js`, and `e2e/system-f01.spec.js`. Lab 7 session lifecycle remains protected by `server/tests/api/f01-api.test.js` (TC-F01-16..23 contract) and `server/tests/integration/system.test.js` (TC-INT-04). **None of these existing suites were modified or disabled.** Executed counts are recorded in §10 (45 Unit / 178 API+integration / 43 E2E = 266 passed, 0 failed, 0 skipped).
 
-**TO CONFIRM — regression inventory:** `e2e/f02.spec.js`, named by Sprint 1 TC-F02-13, remains absent from the current E2E file listing. TC-E2E-12 now specifies that file path and requires both IDs in its Playwright title; implementation remains outside this docs-only change.
+**Regression inventory (Resolved):** `e2e/f02.spec.js` (covering Sprint 1 `TC-F02-13` / `TC-E2E-12`, `AC-F02-09`) is implemented (commit `5319f99`) and passes as part of the 43-test Playwright E2E suite in CI Run `49074172745`.
 
 ## 4. Definition of Done (Sprint 2)
 
 Sprint 2 (or a feature in it) is **Done** only when all hold:
 
-- [ ] Contract implemented exactly as specified in `feature-specs.md` / `api-spec.md` / `ui-spec.md` (UI, API, data).
-- [ ] All planned tests for the feature executed; meaningful tests passing; failed/skipped tests disclosed.
-- [ ] Negative, boundary, concurrency and role/ownership tests included and passing (401/403/404/409/422 per feature).
-- [ ] Persistence verified through the real test database (not mock-only).
-- [ ] TDD evidence kept for rule work (failing → passing, commit IDs).
-- [ ] Sprint 1 protecting tests (listed per feature) still pass on the feature branch.
-- [ ] PR reviewed by the teammate with a specific check/finding; author did not approve own PR.
-- [ ] Feature merged into the Sprint 2 integration branch; TC-INT-08/09 pass there.
-- [ ] `traceability.md`, `system-sds.md`, `features.md` and this file updated with executed results.
-- [ ] No secrets in Git; synthetic data only; no Sprint 3 (F-12..F-15) code or contracts touched.
+- [x] Contract implemented exactly as specified in `feature-specs.md` / `api-spec.md` / `ui-spec.md` (UI, API, data) — PRs #80–#86; CHG-06 confirmed in PR #94 review.
+- [x] All planned automated tests for the feature executed; meaningful tests passing; failed/skipped tests disclosed — 266/266 pass (0 fail, 0 skip) in CI Run `49074172745` (see §10); manual checklist `TC-MAN-03` supplemented by 43 automated Playwright E2E specs (incl. 375 px viewport & UI state checks).
+- [x] Negative, boundary, concurrency and role/ownership tests included and passing (401/403/404/409/422 per feature) — `TC-INT-14`, `TC-INT-16..20`, and feature negative suites.
+- [x] Persistence verified through the real test database (not mock-only) — real PostgreSQL 16 test DB with all 7 migrations (`001, 002, 004–008`) applied cleanly.
+- [x] TDD evidence kept for rule work (failing → passing, commit IDs) — preserved across PRs #81–#86 (e.g., `3ff7aad` → `ae9de70`, `f6126a0` → `5cdc723`).
+- [x] Sprint 1 protecting tests (listed per feature) still pass on the feature branch — full Sprint 1 Unit/API/Integration/E2E suites pass (0 modified/disabled).
+- [x] PR reviewed by the teammate with a specific check/finding; author did not approve own PR — PRs #80–#86 peer-reviewed; PR #94 reviewed & approved by `Worapol360`.
+- [x] Feature merged into the Sprint 2 integration branch; `TC-INT-08/09` and `TC-INT-14..20` pass there — merged into `sprint2-staging`, CI Run `49074172745` & `49077642578` success.
+- [x] `traceability.md` (v0.11), `system-sds.md`, `features.md`, `release-evidence.md`, and this file (v0.17) updated with executed results.
+- [x] No secrets in Git; synthetic data only; no Sprint 3 (`F-12`..`F-15`) code or contracts touched — verified via `git grep` secret scan.
 
 ## 5. Feature-level test specification (STS)
 
@@ -358,12 +358,12 @@ Counts per feature (AC / TC) and coverage:
 | F-09 | 9 | 16 | 9/9 | 16/16 | none |
 | F-10 | 10 | 17 | 10/10 | 17/17 | none |
 | F-11 | 9 | 11 | 9/9 | 11/11 | none |
-| System | – | 21 | – | 21/21 (prior TC-INT-08..13, TC-E2E-06/07, TC-MAN-03 mappings retained; TC-INT-14 → AC-F01-04, AC-F03-05, AC-F04-09, AC-F06-04/05, AC-F07-01/03, AC-F08-04, AC-F09-04/05/08, AC-F10-05, AC-F11-01/04/08; TC-INT-15 → AC-F06-01, AC-F07-01/02/03/05/09, AC-F08-01/05/06/07, AC-F09-02/04/05/09, AC-F10-01/03, AC-F11-01/05/07; TC-INT-16 → AC-F03-01/02, AC-F04-04, AC-F06-01/02/11, AC-F08-02/05; TC-INT-17 → AC-F01-05/12/13/14/15/19, AC-F06-05, AC-F09-08, AC-F10-05, AC-F11-04/08; TC-INT-18 → AC-F01-09, AC-F06-09, AC-F09-08, AC-F10-05, AC-F11-04; TC-INT-19 → AC-F03-01/02, AC-F06-01/02; TC-INT-20 → AC-F03-01/02, AC-F06-01/02; TC-E2E-08 → AC-F06-10, AC-F08-09, AC-F09-09; TC-E2E-09 → AC-F07-12, AC-F11-01/09; TC-E2E-10 → AC-F10-03/10; TC-E2E-11 → AC-F09-04/09; TC-E2E-12 → Sprint 1 AC-F02-09) | CHG-06 confirmation and TC-E2E-12 implementation remain pending |
-| **Total** | **59** | **107** | **59/59** | **107/107** | **none, except the TO CONFIRM items above** |
+| System | – | 21 | – | 21/21 (prior TC-INT-08..13, TC-E2E-06/07, TC-MAN-03 mappings retained; TC-INT-14 → AC-F01-04, AC-F03-05, AC-F04-09, AC-F06-04/05, AC-F07-01/03, AC-F08-04, AC-F09-04/05/08, AC-F10-05, AC-F11-01/04/08; TC-INT-15 → AC-F06-01, AC-F07-01/02/03/05/09, AC-F08-01/05/06/07, AC-F09-02/04/05/09, AC-F10-01/03, AC-F11-01/05/07; TC-INT-16 → AC-F03-01/02, AC-F04-04, AC-F06-01/02/11, AC-F08-02/05; TC-INT-17 → AC-F01-05/12/13/14/15/19, AC-F06-05, AC-F09-08, AC-F10-05, AC-F11-04/08; TC-INT-18 → AC-F01-09, AC-F06-09, AC-F09-08, AC-F10-05, AC-F11-04; TC-INT-19 → AC-F03-01/02, AC-F06-01/02; TC-INT-20 → AC-F03-01/02, AC-F06-01/02; TC-E2E-08 → AC-F06-10, AC-F08-09, AC-F09-09; TC-E2E-09 → AC-F07-12, AC-F11-01/09; TC-E2E-10 → AC-F10-03/10; TC-E2E-11 → AC-F09-04/09; TC-E2E-12 → Sprint 1 AC-F02-09) | none (CHG-06 confirmed; `TC-E2E-12` implemented in `e2e/f02.spec.js` and passing) |
+| **Total** | **59** | **107** | **59/59** | **107/107** | **none** |
 
 The four AC-F01 rows above are Sprint 1 ACs (in `../sprint-1/feature-specs.md`) covered by the PR #81 regression tests; AC-F02-09 for TC-E2E-12 is also a Sprint 1 AC. These Sprint 1 ACs are not counted in the 59 Sprint 2 ACs.
 
-Gaps/status: CHG-06 remains pending teammate confirmation; `e2e/f02.spec.js` is still absent and remains an implementation follow-up. The respondents-list endpoint and permissions are now in system-SDS §§6.1/7, and TC-INT-16's race outcomes are explicit. No additional feature AC gap was found: every new TC is mapped to an existing Sprint 2 AC or Sprint 1 AC-F02-09, and all listed AC IDs are valid. The AC↔TC table above is the authoritative mapping.
+Gaps/status: CHG-06 is confirmed (PR #94 review, 2026-12-13) and `e2e/f02.spec.js` (`TC-F02-13` / `TC-E2E-12`) is implemented (commit `5319f99`) and passing in CI Run `49074172745`. No feature AC gap remains: every TC is mapped to an existing Sprint 2 AC or Sprint 1 AC (`AC-F01-*`, `AC-F02-09`), and all listed AC IDs are valid. The AC↔TC table above is the authoritative mapping.
 
 ## 7. Execution and evidence rules
 
@@ -386,7 +386,7 @@ Risk: **low** — the conditional write makes no change; this is only an incorre
 
 The related `DELETE /api/owner/surveys/{id}` and `PUT /api/owner/surveys/{id}/eligibility` paths re-check for a missing survey and return 404. `POST /api/owner/surveys/{id}/duplicate` returns 404 when its transactional source lookup finds the survey missing; a delete after that read is outside this status-only follow-up.
 
-Disposition: tracked in Issue #<N>, target: Sprint 3 hardening (F-15) before 2026-12-13
+Disposition: tracked in Issue #91 (`[S3] F-15 Hardening + system regression`), target: Sprint 3 hardening (F-15)
 
 ## 9. Revision history
 
@@ -406,3 +406,15 @@ Disposition: tracked in Issue #<N>, target: Sprint 3 hardening (F-15) before 202
 | v0.12 | 2026-12-13 | Corrected TC-F06-11 publish/delete race outcomes: a delete winner means the publish loser returns 404, not 409 | CHG-11, found by TC-INT-16 in Issue #78 |
 | v0.13 | 2026-12-13 | Registered the concurrent-delete status mismatch for survey edit and close, including current/desired outcomes and Sprint 3 follow-up | PR #78 review evidence |
 | v0.14 | 2026-12-13 | Replaced the follow-up issue placeholder with `Issue #<N>` for the concurrent-delete race limitation | PR #78 review follow-up |
+| v0.15 | 2026-12-13 | Recorded Sprint 2 execution summary (266/266 automated tests passing in CI Run `49074172745` on `sprint2-staging` @ `3036777`), linked concurrent-delete follow-up to Issue #91, and cross-referenced `release-evidence.md` | Issue #79 (S2-06 release) |
+| v0.16 | 2026-12-13 | Addressed PR #94 review findings: marked `TC-E2E-12` (`e2e/f02.spec.js`, commit `5319f99`) as implemented/passing, confirmed CHG-06, and corrected migration list to 7 migrations (`001, 002, 004–008`) | PR #94 review |
+| v0.17 | 2026-12-13 | Addressed PR #94 re-review: updated §2 counts to 21/107, updated §3 Issue #78 status from Planned to Executed — Pass, and checked off §4 Definition of Done with evidence references | PR #94 re-review |
+
+## 10. Sprint 2 execution summary (`v0.2.0-sprint2`)
+
+- **Verified staging commit:** `3036777` (`sprint2-staging`, PR #86 merged) · **CI Run:** `49074172745` (completed `success`, 2026-12-13T05:57Z)
+- **Unit (`npm run test:unit`):** 13 files — **45 passed / 0 failed / 0 skipped** (`565ms`)
+- **API & Integration (`npm run test:api`):** 27 files — **178 passed / 0 failed / 0 skipped** (`58.95s`)
+- **Browser E2E (`npx playwright test`):** **43 passed / 0 failed / 0 skipped** (`40.2s`, including `TC-F02-13` / `TC-E2E-12` in `e2e/f02.spec.js`)
+- **Total automated suite:** **266 passed / 0 failed / 0 skipped** (all 7 migrations `001, 002, 004–008` applied cleanly; Docker image built cleanly)
+- **Disclosed open items:** Concurrent-delete 409-vs-404 status mismatch on survey edit/close is tracked in Issue #91 (`[S3] F-15 Hardening`); Lab 7 client mid-session 401 redirect (TD-02) is also deferred to Issue #91. Full release, deploy, smoke, and continuity records are in `docs/sprints/sprint-2/release-evidence.md`.
