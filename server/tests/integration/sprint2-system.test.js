@@ -600,20 +600,27 @@ describe('Sprint 2 system tests (Issue #78)', () => {
         status: 'published',
         title: uniqueTitle(`close-submit race ${index + 1}`),
       });
+      const closeRaceStartedAt = Date.now();
       const [closeResult, submitResult] = await Promise.all([
         request(app).post(`/api/owner/surveys/${closeRaceSurvey.id}/close`).set('Cookie', ownerCookie),
         submitResponse(respondentCookie, closeRaceSurvey),
       ]);
+      const closeRaceCompletedAt = Date.now();
       expect(closeResult.status).toBe(200);
       const closeState = await prisma.survey.findUnique({ where: { id: closeRaceSurvey.id } });
       expect(closeState.status).toBe('closed');
       expect(closeState.closedAt).not.toBeNull();
+      expect(closeState.closedAt.getTime()).toBeGreaterThanOrEqual(closeRaceStartedAt - 5000);
+      expect(closeState.closedAt.getTime()).toBeLessThanOrEqual(closeRaceCompletedAt + 5000);
       const closeRaceResponses = await prisma.response.findMany({
         where: { surveyId: closeRaceSurvey.id },
       });
       if (submitResult.status === 201) {
         expect(closeRaceResponses).toHaveLength(1);
         expect(closeRaceResponses[0].surveyId).toBe(closeRaceSurvey.id);
+        expect(closeRaceResponses[0].submittedAt.getTime()).toBeLessThanOrEqual(
+          closeState.closedAt.getTime() + 5000,
+        );
       } else {
         expect(submitResult.status).toBe(409);
         expect(submitResult.body.error.code).toBe('SURVEY_NOT_OPEN');
@@ -634,73 +641,78 @@ describe('Sprint 2 system tests (Issue #78)', () => {
     expect(duplicateResult.body.error.code).toBe('DUPLICATE_RESPONSE');
     expect(await prisma.response.count({ where: { surveyId: doubleSubmitSurvey.id } })).toBe(1);
 
-    const editRaceSurvey = await createFixture({ status: 'draft' });
-    const originalContent = {
-      title: editRaceSurvey.title,
-      description: editRaceSurvey.description,
-      questions: editRaceSurvey.questions.map((question) => ({
-        text: question.text,
-        type: question.type,
-        options: question.options.map((option) => option.label),
-        minSelections: question.minSelections,
-        maxSelections: question.maxSelections,
-      })),
-    };
-    const fullEditedContent = editBody(uniqueTitle('race edited'));
-    const [editResult, publishResult] = await Promise.all([
-      request(app)
-        .put(`/api/owner/surveys/${editRaceSurvey.id}`)
-        .set('Cookie', ownerCookie)
-        .send(fullEditedContent),
-      request(app).post(`/api/owner/surveys/${editRaceSurvey.id}/publish`).set('Cookie', ownerCookie),
-    ]);
-    expect(publishResult.status).toBe(200);
-    expect(publishResult.body.survey.status).toBe('published');
-    const editedFinal = await prisma.survey.findUnique({
-      where: { id: editRaceSurvey.id },
-      include: {
-        questions: {
-          orderBy: { position: 'asc' },
-          include: { options: { orderBy: { position: 'asc' } } },
+    for (let index = 0; index < 10; index += 1) {
+      const editRaceSurvey = await createFixture({
+        status: 'draft',
+        title: uniqueTitle(`publish-edit race ${index + 1}`),
+      });
+      const originalContent = {
+        title: editRaceSurvey.title,
+        description: editRaceSurvey.description,
+        questions: editRaceSurvey.questions.map((question) => ({
+          text: question.text,
+          type: question.type,
+          options: question.options.map((option) => option.label),
+          minSelections: question.minSelections,
+          maxSelections: question.maxSelections,
+        })),
+      };
+      const fullEditedContent = editBody(uniqueTitle('race edited'));
+      const [editResult, publishResult] = await Promise.all([
+        request(app)
+          .put(`/api/owner/surveys/${editRaceSurvey.id}`)
+          .set('Cookie', ownerCookie)
+          .send(fullEditedContent),
+        request(app).post(`/api/owner/surveys/${editRaceSurvey.id}/publish`).set('Cookie', ownerCookie),
+      ]);
+      expect([200, 409]).toContain(editResult.status);
+      expect(publishResult.status).toBe(200);
+      expect(publishResult.body.survey.status).toBe('published');
+      const editedFinal = await prisma.survey.findUnique({
+        where: { id: editRaceSurvey.id },
+        include: {
+          questions: {
+            orderBy: { position: 'asc' },
+            include: { options: { orderBy: { position: 'asc' } } },
+          },
         },
-      },
-    });
-    expect(editedFinal.status).toBe('published');
-    if (editResult.status === 200) {
-      expect(editedFinal.title).toBe(fullEditedContent.title);
-      expect(editedFinal.description).toBe(fullEditedContent.description);
-      expect(editedFinal.questions.map((question) => question.text)).toEqual(
-        fullEditedContent.questions.map((question) => question.text),
-      );
-      expect(editedFinal.questions.map((question) => question.type)).toEqual(
-        fullEditedContent.questions.map((question) => question.type),
-      );
-      expect(editedFinal.questions.map((question) => question.options.map((option) => option.label))).toEqual(
-        fullEditedContent.questions.map((question) => question.options || []),
-      );
-      expect(editedFinal.questions.map((question) => [question.minSelections, question.maxSelections])).toEqual(
-        fullEditedContent.questions.map((question) => [
-          question.minSelections ?? null,
-          question.maxSelections ?? null,
-        ]),
-      );
-    } else {
-      expect(editResult.status).toBe(409);
-      expect(editResult.body.error.code).toBe('INVALID_STATE_TRANSITION');
-      expect(editedFinal.title).toBe(originalContent.title);
-      expect(editedFinal.description).toBe(originalContent.description);
-      expect(editedFinal.questions.map((question) => question.text)).toEqual(
-        originalContent.questions.map((question) => question.text),
-      );
-      expect(editedFinal.questions.map((question) => question.type)).toEqual(
-        originalContent.questions.map((question) => question.type),
-      );
-      expect(editedFinal.questions.map((question) => question.options.map((option) => option.label))).toEqual(
-        originalContent.questions.map((question) => question.options),
-      );
-      expect(editedFinal.questions.map((question) => [question.minSelections, question.maxSelections])).toEqual(
-        originalContent.questions.map((question) => [question.minSelections, question.maxSelections]),
-      );
+      });
+      expect(editedFinal.status).toBe('published');
+      if (editResult.status === 200) {
+        expect(editedFinal.title).toBe(fullEditedContent.title);
+        expect(editedFinal.description).toBe(fullEditedContent.description);
+        expect(editedFinal.questions.map((question) => question.text)).toEqual(
+          fullEditedContent.questions.map((question) => question.text),
+        );
+        expect(editedFinal.questions.map((question) => question.type)).toEqual(
+          fullEditedContent.questions.map((question) => question.type),
+        );
+        expect(editedFinal.questions.map((question) => question.options.map((option) => option.label))).toEqual(
+          fullEditedContent.questions.map((question) => question.options || []),
+        );
+        expect(editedFinal.questions.map((question) => [question.minSelections, question.maxSelections])).toEqual(
+          fullEditedContent.questions.map((question) => [
+            question.minSelections ?? null,
+            question.maxSelections ?? null,
+          ]),
+        );
+      } else {
+        expect(editResult.body.error.code).toBe('INVALID_STATE_TRANSITION');
+        expect(editedFinal.title).toBe(originalContent.title);
+        expect(editedFinal.description).toBe(originalContent.description);
+        expect(editedFinal.questions.map((question) => question.text)).toEqual(
+          originalContent.questions.map((question) => question.text),
+        );
+        expect(editedFinal.questions.map((question) => question.type)).toEqual(
+          originalContent.questions.map((question) => question.type),
+        );
+        expect(editedFinal.questions.map((question) => question.options.map((option) => option.label))).toEqual(
+          originalContent.questions.map((question) => question.options),
+        );
+        expect(editedFinal.questions.map((question) => [question.minSelections, question.maxSelections])).toEqual(
+          originalContent.questions.map((question) => [question.minSelections, question.maxSelections]),
+        );
+      }
     }
 
     const deleteRaceSurvey = await createFixture({ status: 'draft' });
