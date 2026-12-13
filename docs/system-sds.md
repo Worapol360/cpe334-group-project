@@ -1,6 +1,6 @@
 # System-Level Software Design Specification (SDS)
 
-Version v0.4 – 2026-12-09. Stack recorded in §2 (Q-01 resolved); Lab 7 / CHG-03 session policy in §4, §8, §9; Sprint 2 (F-06..F-11) additions in §3.2, §4.2, §6.1, §7, §8.
+Version v0.5 – 2026-12-13. Stack recorded in §2 (Q-01 resolved); Lab 7 / CHG-03 session policy in §4, §8, §9; Sprint 2 (F-06..F-11) additions in §3.2, §4.2, §6.1, §7, §8; CHG-06 respondents-list contract reflected in §6.1 and §7, pending teammate confirmation.
 
 ## 1. Overview
 
@@ -185,9 +185,12 @@ Unchanged: `users`, `sessions` (Lab 7 `last_activity_at` from migration `005_ses
 | `POST /api/owner/surveys/{id}/duplicate` | F-06 | owner (own, draft) |
 | `POST /api/owner/surveys/{id}/close` | F-08 | owner (own, published) |
 | `GET /api/owner/surveys/{id}/eligibility` | F-09 | owner (own) |
+| `GET /api/owner/surveys/respondents` | F-09 | owner only (any Owner) |
 | `PUT /api/owner/surveys/{id}/eligibility` | F-09 | owner (own, draft) |
 | `GET /api/owner/surveys/{id}/responses` | F-10 | owner (own, published/closed, identified) |
 | `GET /api/responses` | F-11 | respondent (own) |
+
+**F-09 owner respondents list (CHG-06, pending teammate confirmation):** `GET /api/owner/surveys/respondents` is owner-only. Success: `200 {"respondents":[{"id":4,"displayName":"Student One","email":"respondent1@example.test"}]}`; errors: `401 UNAUTHENTICATED`; `403 FORBIDDEN`. The response contains only respondent `id`, `displayName`, and `email`; it never includes passwords or hashes, roles, session data, or tokens.
 
 Sprint 2 behaviour changes to existing endpoints: `POST /api/owner/surveys` and `PUT /api/owner/surveys/{id}` accept the `free_text`/`multi_select` question shapes (F-07); `POST /api/surveys/{id}/responses` accepts `text` / `optionIds` answers, filters by eligibility (F-09) and re-checks survey status inside its transaction (F-08/D-12); `GET /api/surveys` and `GET /api/surveys/{id}` filter by eligibility (ineligible → 404); `GET /api/owner/surveys/{id}/summary` returns multi_select counts/percents and free_text `answerCount` (F-07/D-08). Paging parameters on the two list endpoints: `page` (≥ 1, default 1), `limit` (1–100, default 20; `limit > 100` → 422; out-of-range page → empty list with `total`).
 
@@ -208,6 +211,7 @@ Sprint 2 behaviour changes to existing endpoints: `POST /api/owner/surveys` and 
 | Edit / delete / duplicate draft (F-06) | ✘ 401 | ✘ 403 | ✔ (draft only; else 409) | ✘ 404 |
 | Close survey (F-08) | ✘ 401 | ✘ 403 | ✔ (published only; else 409) | ✘ 404 |
 | View / set eligibility (F-09) | ✘ 401 | ✘ 403 | ✔ (set: draft only; else 409) | ✘ 404 |
+| List respondents (F-09, `GET /api/owner/surveys/respondents`) | ✘ 401 | ✘ 403 | ✔ 200 (any Owner; `id`, `displayName`, `email` only) | ✔ 200 (any Owner; `id`, `displayName`, `email` only) |
 | View raw responses (F-10) | ✘ 401 | ✘ 403 | ✔ (published/closed, identified; else 409) | ✘ 404 |
 | List own responses (F-11) | ✘ 401 | ✔ (own rows only) | ✘ 403 | n/a |
 
@@ -289,3 +293,4 @@ TDD for BR-01, BR-02, BR-03, BR-06 and the authorization rules: commit failing t
 | v0.2 | 2026-11-11 | `<A>`, `<B>` | Added POSTGRES_* and DATABASE_URL_TEST to §9; documented local DB and test database setup (F-01, Issue #02) |
 | v0.3 | 2026-11-28 | Worapol360, aranedlek | CHG-03 session policy: added `last_activity_at` to `sessions` table in §4; updated §8 authentication design with sliding idle timeout (30 min) and absolute max (8 h); updated §9 configuration with `SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_MINUTES`, and marked `SESSION_TTL_MINUTES` deprecated |
 | v0.4 | 2026-12-09 | Worapol360, aranedlek | Sprint 2 contracts (issue #74): added §3.2 module responsibilities and §4.2 data model changes; extended §6.1 endpoint catalogue and behaviour notes; extended §7 role matrix with F-06..F-11 operations and the F-09 404 rule; added the Lab 7 session-middleware note in §8 |
+| v0.5 | 2026-12-13 | Team | Added the CHG-06 `GET /api/owner/surveys/respondents` endpoint to §6.1 and its owner-only 401/403/200 permissions and exact response-field policy to §7; CHG-06 remains pending teammate confirmation |
