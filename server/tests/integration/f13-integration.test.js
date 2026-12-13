@@ -206,8 +206,8 @@ function buildStoredTuple(response, survey) {
     response.respondent.email,
     response.submittedAt.toISOString(),
     byQuestion.get(single.id).option.label,
-    String(byQuestion.get(ratingQ.id).ratingValue),
     multiLabels,
+    String(byQuestion.get(ratingQ.id).ratingValue),
     byQuestion.get(textQ.id).textValue ?? '',
   ].join('|');
 }
