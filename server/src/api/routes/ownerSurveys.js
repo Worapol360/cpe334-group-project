@@ -27,27 +27,6 @@ import { parsePagination } from '../pagination.js';
 
 export const ownerSurveysRouter = Router();
 
-/**
- * F-06 concurrency witness: publish resolves the target row before the session
- * lookup. If the row is gone by the time the handler runs, the witness tells a
- * concurrent delete (loser -> 409) apart from a survey that never existed
- * (-> 404), so the spec's error order stays intact.
- */
-ownerSurveysRouter.use((req, res, next) => {
-  const match = req.method === 'POST' ? req.path.match(/^\/(\d+)\/publish$/) : null;
-  if (!match) {
-    next();
-    return;
-  }
-
-  findSurveyScope(prisma, parseInt(match[1], 10))
-    .then((scope) => {
-      req.surveyWitness = scope;
-      next();
-    })
-    .catch(next);
-});
-
 ownerSurveysRouter.use(loadSession);
 ownerSurveysRouter.use(requireRole('owner'));
 
@@ -76,6 +55,24 @@ function sendNotDraft(res) {
     .json(
       errorBody('INVALID_STATE_TRANSITION', 'Only draft surveys can be modified'),
     );
+}
+
+async function respondToPublishMiss(res, surveyId, ownerId, error) {
+  const current = await findSurveyById(prisma, surveyId);
+  if (!current || current.ownerId !== ownerId) {
+    res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+    return;
+  }
+
+  if (current.status !== 'draft') {
+    const message = current.status === 'published'
+      ? 'Survey has already been published'
+      : `Survey cannot be published from status "${current.status}"`;
+    res.status(409).json(errorBody('INVALID_STATE_TRANSITION', message));
+    return;
+  }
+
+  throw error || new Error('Conditional publish did not update the existing draft');
 }
 
 ownerSurveysRouter.get(
@@ -351,18 +348,9 @@ ownerSurveysRouter.post(
 
     const surveyId = parseInt(req.params.id, 10);
 
-    // Cheap scope probe first: unknown/foreign ids stay a 404/403, and it
-    // witnesses that the survey existed before any concurrent delete lands.
+    // Scope first: unknown ids are 404 and another owner's survey is 403.
     const scope = await findSurveyScope(prisma, surveyId);
     if (!scope) {
-      if (req.surveyWitness && req.surveyWitness.ownerId === req.user.id) {
-        // Existed when the request started and is gone now: a concurrent
-        // delete won the race, so this publish is the loser.
-        res
-          .status(409)
-          .json(errorBody('INVALID_STATE_TRANSITION', 'Survey was modified concurrently'));
-        return;
-      }
       res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
       return;
     }
@@ -375,6 +363,7 @@ ownerSurveysRouter.post(
     // Read, BR-05 validation and the draft-only write share one Repeatable
     // Read transaction so the definition comes from a single snapshot.
     let outcome;
+    let exhaustedSerializationError;
     for (let retry = 0; ; retry += 1) {
       try {
         outcome = await prisma.$transaction(
@@ -390,7 +379,7 @@ ownerSurveysRouter.post(
 
             const published = await publishSurveyIfDraft(tx, surveyId, result.publishedAt);
             if (!published) {
-              return { kind: 'not_draft', message: 'Survey has already been published' };
+              return { kind: 'conditional_miss' };
             }
 
             return { kind: 'ok' };
@@ -399,16 +388,26 @@ ownerSurveysRouter.post(
         );
         break;
       } catch (error) {
-        if (error?.code !== 'P2034' || retry >= 3) throw error;
+        if (error?.code !== 'P2034') throw error;
+        if (retry >= 3) {
+          exhaustedSerializationError = error;
+          break;
+        }
       }
     }
 
-    if (outcome.kind === 'gone') {
-      // The probe saw the survey and the snapshot no longer does: a
-      // concurrent delete won the race, so this publish loses.
-      res
-        .status(409)
-        .json(errorBody('INVALID_STATE_TRANSITION', 'Survey was modified concurrently'));
+    if (exhaustedSerializationError) {
+      await respondToPublishMiss(res, surveyId, req.user.id, exhaustedSerializationError);
+      return;
+    }
+
+    if (outcome.kind === 'gone' || outcome.kind === 'conditional_miss') {
+      await respondToPublishMiss(
+        res,
+        surveyId,
+        req.user.id,
+        new Error('Conditional publish did not update the existing draft'),
+      );
       return;
     }
 
