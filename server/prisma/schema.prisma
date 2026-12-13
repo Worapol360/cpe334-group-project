@@ -18,6 +18,7 @@ model User {
   surveys             Survey[]
   responses           Response[]
   surveyEligibilities SurveyEligibility[]
+  participations      Participation[]
 
   @@map("users")
 }
@@ -50,6 +51,8 @@ model Survey {
   owner           User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   questions       Question[]
   responses       Response[]
+  participations  Participation[]
+  anonymousResponses AnonymousResponse[]
   eligibilities   SurveyEligibility[]
 
   @@map("surveys")
@@ -77,6 +80,7 @@ model Question {
   survey         Survey           @relation(fields: [surveyId], references: [id], onDelete: Cascade)
   options        QuestionOption[]
   answers        Answer[]
+  anonymousAnswers AnonymousAnswer[]
 
   @@unique([surveyId, position])
   @@map("questions")
@@ -90,6 +94,8 @@ model QuestionOption {
   question      Question       @relation(fields: [questionId], references: [id], onDelete: Cascade)
   answers       Answer[]
   answerOptions AnswerOption[]
+  anonymousAnswers AnonymousAnswer[]
+  anonymousAnswerOptions AnonymousAnswerOption[]
 
   @@unique([questionId, position])
   @@map("question_options")
@@ -108,6 +114,56 @@ model Response {
   @@unique([surveyId, respondentId])
   @@index([respondentId])
   @@map("responses")
+}
+
+model Participation {
+  surveyId      Int      @map("survey_id")
+  respondentId  Int      @map("respondent_id")
+  participatedAt DateTime @map("participated_at") @db.Timestamp(3)
+  survey        Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  respondent    User     @relation(fields: [respondentId], references: [id], onDelete: Cascade)
+
+  @@id([surveyId, respondentId])
+  @@index([respondentId])
+  @@map("participations")
+}
+
+model AnonymousResponse {
+  id              String            @id @default(uuid()) @db.Uuid
+  surveyId        Int               @map("survey_id")
+  displayOrderKey String            @default(uuid()) @map("display_order_key") @db.Uuid
+  survey          Survey            @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  answers         AnonymousAnswer[]
+
+  @@index([surveyId, displayOrderKey])
+  @@map("anonymous_responses")
+}
+
+model AnonymousAnswer {
+  id                  String                   @id @default(uuid()) @db.Uuid
+  anonymousResponseId String                   @map("anonymous_response_id") @db.Uuid
+  questionId          Int                      @map("question_id")
+  optionId            Int?                     @map("option_id")
+  ratingValue         Int?                     @map("rating_value")
+  textValue           String?                  @map("text_value")
+  anonymousResponse   AnonymousResponse        @relation(fields: [anonymousResponseId], references: [id], onDelete: Cascade)
+  question            Question                 @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  option              QuestionOption?          @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  answerOptions       AnonymousAnswerOption[]
+
+  @@unique([anonymousResponseId, questionId])
+  @@map("anonymous_answers")
+}
+
+model AnonymousAnswerOption {
+  anonymousAnswerId String          @map("anonymous_answer_id") @db.Uuid
+  optionId          Int             @map("option_id")
+  anonymousAnswer   AnonymousAnswer @relation(fields: [anonymousAnswerId], references: [id], onDelete: Cascade)
+  option            QuestionOption  @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@id([anonymousAnswerId, optionId])
+  @@index([optionId])
+  @@map("anonymous_answer_options")
 }
 
 model Answer {

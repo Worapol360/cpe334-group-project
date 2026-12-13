@@ -51,6 +51,7 @@ export default function OwnerSurveyResponses() {
   const { id } = useParams();
   const [page, setPage] = useState(1);
   const [payload, setPayload] = useState(null);
+  const [surveyMode, setSurveyMode] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -62,10 +63,17 @@ export default function OwnerSurveyResponses() {
       setLoading(true);
       setError(null);
       try {
-        const data = await api(
-          `/api/owner/surveys/${id}/responses?page=${page}&limit=${PAGE_LIMIT}`,
-        );
-        if (active) setPayload(data);
+        const [data, surveyData] = await Promise.all([
+          api(`/api/owner/surveys/${id}/responses?page=${page}&limit=${PAGE_LIMIT}`),
+          api(`/api/owner/surveys/${id}`),
+        ]);
+        if (!['identified', 'anonymous'].includes(surveyData?.survey?.mode)) {
+          throw new Error('Survey mode could not be verified');
+        }
+        if (active) {
+          setPayload(data);
+          setSurveyMode(surveyData.survey.mode);
+        }
       } catch (requestError) {
         if (active) setError(describeError(requestError));
       } finally {
@@ -118,28 +126,30 @@ export default function OwnerSurveyResponses() {
                 <table className="raw-table">
                   <thead>
                     <tr>
-                      <th scope="col">Respondent</th>
-                      <th scope="col">Submitted</th>
+                      {surveyMode === 'identified' && <th scope="col">Respondent</th>}
+                      {surveyMode === 'identified' && <th scope="col">Submitted</th>}
                       <th scope="col">Answers</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {responses.map((response) => (
+                    {responses.map((response, index) => (
                       <tr
-                        key={response.responseId}
-                        data-testid={`raw-respondent-${response.responseId}`}
+                        key={surveyMode === 'anonymous' ? `anonymous-${index}` : response.responseId}
+                        data-testid={surveyMode === 'anonymous' ? 'raw-anonymous-response' : `raw-respondent-${response.responseId}`}
                       >
-                        <td>
-                          <span className="raw-mobile-label">Respondent</span>
-                          <span className="raw-display-name">
-                            {response.respondent.displayName}
-                          </span>
-                          <span className="raw-email">{response.respondent.email}</span>
-                        </td>
-                        <td>
-                          <span className="raw-mobile-label">Submitted</span>
-                          {formatSubmittedAt(response.submittedAt)}
-                        </td>
+                        {surveyMode === 'identified' && (
+                          <td>
+                            <span className="raw-mobile-label">Respondent</span>
+                            <span className="raw-display-name">{response.respondent.displayName}</span>
+                            <span className="raw-email">{response.respondent.email}</span>
+                          </td>
+                        )}
+                        {surveyMode === 'identified' && (
+                          <td>
+                            <span className="raw-mobile-label">Submitted</span>
+                            {formatSubmittedAt(response.submittedAt)}
+                          </td>
+                        )}
                         <td>
                           <span className="raw-mobile-label">Answers</span>
                           <ul className="raw-answers">

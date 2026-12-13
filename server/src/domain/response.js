@@ -25,19 +25,30 @@ const SELECTIONS_MIN = 1;
 
 export function projectResponseHistory({ rows, respondentId }) {
   return rows
-    .filter((row) => row.respondentId === respondentId)
+    .filter((row) => row.mode === 'anonymous' || row.respondentId === respondentId)
     .slice()
     .sort((left, right) => {
-      const bySubmittedAt =
-        new Date(right.submittedAt).getTime() - new Date(left.submittedAt).getTime();
-      return bySubmittedAt || right.id - left.id;
+      const leftTime = left.mode === 'anonymous' ? left.participatedAt : left.submittedAt;
+      const rightTime = right.mode === 'anonymous' ? right.participatedAt : right.submittedAt;
+      const bySubmittedAt = new Date(rightTime).getTime() - new Date(leftTime).getTime();
+      if (bySubmittedAt) return bySubmittedAt;
+      if (left.mode !== 'anonymous' && right.mode !== 'anonymous') return right.id - left.id;
+      return right.surveyId - left.surveyId;
     })
-    .map((row) => ({
-      responseId: row.id,
-      surveyId: row.surveyId,
-      title: row.survey.title,
-      submittedAt: new Date(row.submittedAt).toISOString(),
-    }));
+    .map((row) => row.mode === 'anonymous'
+      ? {
+          surveyId: row.surveyId,
+          title: row.survey.title,
+          participatedOn: new Date(row.participatedAt).toISOString().slice(0, 10),
+          mode: 'anonymous',
+          detailAvailable: false,
+        }
+      : {
+          responseId: row.id,
+          surveyId: row.surveyId,
+          title: row.survey.title,
+          submittedAt: new Date(row.submittedAt).toISOString(),
+        });
 }
 
 function registerIfClean(fields, prefix, answersByQuestionId, qId, value) {

@@ -49,16 +49,19 @@ async function createQuestions(tx, surveyId, questions) {
   }
 }
 
-export async function createSurveyWithQuestions(prisma, { ownerId, title, description, questions }) {
+export async function createSurveyWithQuestions(
+  prisma,
+  { ownerId, title, description, questions, mode = 'identified' },
+) {
   return prisma.$transaction(async (tx) => {
-    // 1. Create survey record (server sets status='draft', mode='identified', ownerId)
+    // 1. Create survey record (server controls status and ownerId)
     const survey = await tx.survey.create({
       data: {
         ownerId,
         title,
         description: description || null,
         status: 'draft',
-        mode: 'identified',
+        mode,
       },
     });
 
@@ -70,6 +73,36 @@ export async function createSurveyWithQuestions(prisma, { ownerId, title, descri
       where: { id: survey.id },
       include: FULL_SURVEY_INCLUDE,
     });
+  });
+}
+
+export async function updateSurveyMode(prisma, { surveyId, ownerId, mode }) {
+  return prisma.$transaction(async (tx) => {
+    const survey = await tx.survey.findUnique({
+      where: { id: surveyId },
+      select: { id: true, ownerId: true, status: true },
+    });
+    if (!survey || survey.ownerId !== ownerId) return { outcome: 'not_found' };
+    if (survey.status !== 'draft') return { outcome: 'conflict' };
+
+    const updated = await tx.survey.updateMany({
+      where: { id: surveyId, ownerId, status: 'draft' },
+      data: { mode },
+    });
+    if (updated.count !== 1) {
+      const current = await tx.survey.findUnique({
+        where: { id: surveyId },
+        select: { id: true, ownerId: true, status: true },
+      });
+      if (!current || current.ownerId !== ownerId) return { outcome: 'not_found' };
+      return { outcome: 'conflict' };
+    }
+
+    const result = await tx.survey.findUnique({
+      where: { id: surveyId },
+      select: { id: true, status: true, mode: true },
+    });
+    return { outcome: 'updated', survey: result };
   });
 }
 
@@ -236,6 +269,12 @@ export async function listPublishedSurveys(prisma, respondentId = null) {
             select: { id: true },
           }
         : false,
+      participations: respondentId
+        ? {
+            where: { respondentId },
+            select: { surveyId: true },
+          }
+        : false,
     },
     orderBy: { createdAt: 'desc' },
   });
@@ -244,7 +283,11 @@ export async function listPublishedSurveys(prisma, respondentId = null) {
     id: s.id,
     title: s.title,
     description: s.description,
-    myResponseId: s.responses && s.responses.length > 0 ? s.responses[0].id : null,
+    myResponseId: s.responses && s.responses.length > 0
+      ? s.responses[0].id
+      : s.participations && s.participations.length > 0
+        ? true
+        : null,
   }));
 }
 
@@ -265,6 +308,7 @@ export async function findPublishedSurveyById(prisma, id, respondentId) {
       id: true,
       title: true,
       description: true,
+      mode: true,
       questions: {
         orderBy: { position: 'asc' },
         select: {

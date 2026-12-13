@@ -58,12 +58,19 @@ export default function EditSurvey() {
   }, [id]);
 
   async function handleSave(payload) {
+    const { mode, ...definition } = payload;
     const res = await api(`/api/owner/surveys/${id}`, {
       method: 'PUT',
-      body: payload,
+      body: definition,
     });
 
     if (res && res.survey) {
+      if (mode !== survey.mode) {
+        await api(`/api/owner/surveys/${id}/mode`, {
+          method: 'PATCH',
+          body: { mode },
+        });
+      }
       navigate(`/owner/surveys/${id}`);
     }
   }
@@ -171,6 +178,7 @@ export default function EditSurvey() {
               initialTitle={survey.title}
               initialDescription={survey.description || ''}
               initialQuestions={toFormQuestions(survey)}
+              initialMode={survey.mode || 'identified'}
               submitLabel="Save"
               submitTestId="survey-save"
               errorTestId="survey-form-error"

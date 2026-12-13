@@ -110,18 +110,28 @@ export default function ResponseHistory() {
                 {responses.map((response) => (
                   <li
                     className="history-item"
-                    key={response.responseId}
-                    data-testid={`hist-item-${response.responseId}`}
+                    key={response.responseId || `anonymous-${response.surveyId}`}
+                    data-testid={response.mode === 'anonymous'
+                      ? `anonymous-history-${response.surveyId}`
+                      : `hist-item-${response.responseId}`}
                   >
-                    <Link
-                      className="history-title"
-                      to={`/responses/${response.responseId}`}
-                    >
-                      {response.title}
-                    </Link>
-                    <time className="history-submitted" dateTime={response.submittedAt}>
-                      {formatSubmittedAt(response.submittedAt)}
-                    </time>
+                    {response.mode === 'anonymous' ? (
+                      <>
+                        <span className="history-title">{response.title}</span>
+                        <time className="history-submitted" dateTime={response.participatedOn}>
+                          {response.participatedOn}
+                        </time>
+                      </>
+                    ) : (
+                      <>
+                        <Link className="history-title" to={`/responses/${response.responseId}`}>
+                          {response.title}
+                        </Link>
+                        <time className="history-submitted" dateTime={response.submittedAt}>
+                          {formatSubmittedAt(response.submittedAt)}
+                        </time>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>

@@ -13,6 +13,7 @@ export default function SurveyForm({
   initialTitle = '',
   initialDescription = '',
   initialQuestions = null,
+  initialMode = 'identified',
   submitLabel = 'Save as Draft',
   submitTestId = 'submit-survey-btn',
   errorTestId = 'server-error',
@@ -22,6 +23,7 @@ export default function SurveyForm({
 }) {
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState(initialDescription);
+  const [mode, setMode] = useState(initialMode);
   const [questions, setQuestions] = useState(() =>
     initialQuestions && initialQuestions.length > 0
       ? initialQuestions
@@ -181,6 +183,7 @@ export default function SurveyForm({
       const payload = {
         title: title.trim(),
         description: description.trim() || undefined,
+        mode,
         questions: questions.map((q) => {
           const question = {
             text: q.text.trim(),
@@ -247,6 +250,32 @@ export default function SurveyForm({
       )}
 
       <form onSubmit={handleSubmit}>
+        <div style={{ marginBottom: '1.25rem' }}>
+          <label htmlFor="survey-mode" style={{ display: 'block', fontWeight: 600, marginBottom: '0.25rem' }}>
+            Survey mode
+          </label>
+          <select
+            id="survey-mode"
+            data-testid="survey-mode"
+            value={mode}
+            onChange={(event) => setMode(event.target.value)}
+            disabled={saving}
+            style={{ padding: '0.6rem', border: '1px solid #d1d5db', borderRadius: '4px' }}
+          >
+            <option value="identified">Identified</option>
+            <option value="anonymous">Anonymous</option>
+          </select>
+          {mode === 'anonymous' && (
+            <p style={{ color: '#4b5563', margin: '0.5rem 0 0' }}>
+              Answers are stored separately from participation identity. Owners can see answers, but not respondent identity.
+            </p>
+          )}
+          {fieldErrors.mode && (
+            <p data-testid="mode-error" role="alert" style={{ color: '#dc2626', margin: '0.25rem 0 0' }}>
+              {fieldErrors.mode}
+            </p>
+          )}
+        </div>
         {/* Survey Title */}
         <div style={{ marginBottom: '1.25rem' }}>
           <label style={{ display: 'block', fontWeight: 600, marginBottom: '0.25rem' }}>

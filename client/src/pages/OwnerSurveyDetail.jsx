@@ -146,9 +146,32 @@ export default function OwnerSurveyDetail() {
                   </p>
                 )}
                 <div style={{ fontSize: '0.85rem', color: '#9ca3af' }}>
-                  <span>
-                    Created on {new Date(survey.createdAt).toLocaleDateString()} · Mode: {survey.mode}
-                  </span>
+                  <span>Created on {new Date(survey.createdAt).toLocaleDateString()}</span>
+                  <span data-testid="survey-mode-value" style={{ display: 'block' }}>{survey.mode}</span>
+                  {survey.status === 'draft' ? (
+                    <div style={{ marginTop: '0.5rem' }}>
+                      <label htmlFor="survey-mode" style={{ marginRight: '0.5rem' }}>Survey mode</label>
+                      <select
+                        id="survey-mode"
+                        data-testid="survey-mode"
+                        value={survey.mode}
+                        disabled
+                      >
+                        <option value={survey.mode}>
+                          {survey.mode === 'anonymous' ? 'Anonymous' : 'Identified'}
+                        </option>
+                      </select>
+                      {survey.mode === 'anonymous' && (
+                        <p style={{ color: '#4b5563', margin: '0.5rem 0' }}>
+                          Answers are stored separately from participation identity. Owners can see answers, but not respondent identity.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <span data-testid="survey-mode-locked" style={{ display: 'block' }}>
+                      Survey mode is locked after publishing.
+                    </span>
+                  )}
                   <span data-testid="eligibility-summary" style={{ display: 'block' }}>
                     {survey.eligibility?.mode === 'selected'
                       ? `Selected: ${survey.eligibility.respondentIds.length} respondents`

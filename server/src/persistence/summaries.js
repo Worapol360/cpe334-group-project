@@ -9,21 +9,43 @@
  */
 
 export async function loadSummaryCounts(client, surveyId) {
-  const [responseCount, grouped, multiSelectRows] = await Promise.all([
+  const [
+    identifiedResponseCount,
+    anonymousResponseCount,
+    identifiedGrouped,
+    anonymousGrouped,
+    identifiedMultiSelectRows,
+    anonymousMultiSelectRows,
+  ] = await Promise.all([
     client.response.count({ where: { surveyId } }),
+    client.anonymousResponse.count({ where: { surveyId } }),
     client.answer.groupBy({
       by: ['questionId', 'optionId', 'ratingValue'],
-      where: { response: { surveyId } },
+      where: { response: { is: { surveyId } } },
+      _count: { _all: true },
+    }),
+    client.anonymousAnswer.groupBy({
+      by: ['questionId', 'optionId', 'ratingValue'],
+      where: { anonymousResponse: { is: { surveyId } } },
       _count: { _all: true },
     }),
     client.answerOption.groupBy({
       by: ['optionId'],
-      where: { response: { surveyId } },
+      where: { response: { is: { surveyId } } },
+      _count: { _all: true },
+    }),
+    client.anonymousAnswerOption.groupBy({
+      by: ['optionId'],
+      where: {
+        anonymousAnswer: {
+          is: { anonymousResponse: { is: { surveyId } } },
+        },
+      },
       _count: { _all: true },
     }),
   ]);
 
-  const counts = grouped.map((row) => ({
+  const counts = [...identifiedGrouped, ...anonymousGrouped].map((row) => ({
     questionId: row.questionId,
     optionId: row.optionId,
     ratingValue: row.ratingValue,
@@ -37,12 +59,12 @@ export async function loadSummaryCounts(client, surveyId) {
     .map((row) => ({ questionId: row.questionId, count: row.count }));
 
   return {
-    responseCount,
     counts,
     freeTextCounts,
-    multiSelectCounts: multiSelectRows.map((row) => ({
+    multiSelectCounts: [...identifiedMultiSelectRows, ...anonymousMultiSelectRows].map((row) => ({
       optionId: row.optionId,
       count: row._count._all,
     })),
+    responseCount: identifiedResponseCount + anonymousResponseCount,
   };
 }
