@@ -7,6 +7,7 @@ import CreateSurvey from './pages/CreateSurvey.jsx';
 import OwnerSurveyDetail from './pages/OwnerSurveyDetail.jsx';
 import EditSurvey from './pages/EditSurvey.jsx';
 import OwnerSurveySummary from './pages/OwnerSurveySummary.jsx';
+import OwnerSurveyAnalysis from './pages/OwnerSurveyAnalysis.jsx';
 import OwnerSurveyResponses from './pages/OwnerSurveyResponses.jsx';
 import Surveys from './pages/Surveys.jsx';
 import SurveyDetail from './pages/SurveyDetail.jsx';
@@ -99,6 +100,14 @@ export default function App() {
             element={
               <RequireAuth role="owner">
                 <OwnerSurveySummary />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/owner/surveys/:id/analysis"
+            element={
+              <RequireAuth role="owner">
+                <OwnerSurveyAnalysis />
               </RequireAuth>
             }
           />

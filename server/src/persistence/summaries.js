@@ -68,3 +68,143 @@ export async function loadSummaryCounts(client, surveyId) {
     responseCount: identifiedResponseCount + anonymousResponseCount,
   };
 }
+
+function buildAnswerPredicateClauses(predicates) {
+  return predicates.map((predicate) => {
+    if (predicate.type === 'single_choice') {
+      return {
+        answers: {
+          some: {
+            questionId: predicate.questionId,
+            optionId: { in: predicate.values },
+          },
+        },
+      };
+    }
+    if (predicate.type === 'rating') {
+      return {
+        answers: {
+          some: {
+            questionId: predicate.questionId,
+            ratingValue: { in: predicate.values },
+          },
+        },
+      };
+    }
+    return {
+      answers: {
+        some: {
+          questionId: predicate.questionId,
+          answerOptions: {
+            some: {
+              optionId: { in: predicate.values },
+            },
+          },
+        },
+      },
+    };
+  });
+}
+
+function formatGroupedSummaryCounts(responseCount, groupedRows, multiSelectRows) {
+  const counts = groupedRows.map((row) => ({
+    questionId: row.questionId,
+    optionId: row.optionId,
+    ratingValue: row.ratingValue,
+    count: row._count._all,
+  }));
+
+  const freeTextCounts = counts
+    .filter((row) => row.optionId === null && row.ratingValue === null)
+    .map((row) => ({ questionId: row.questionId, count: row.count }));
+
+  const multiSelectCounts = multiSelectRows.map((row) => ({
+    optionId: row.optionId,
+    count: row._count._all,
+  }));
+
+  return {
+    counts,
+    freeTextCounts,
+    multiSelectCounts,
+    responseCount,
+  };
+}
+
+export async function loadAnalysisCounts(
+  client,
+  {
+    survey,
+    fromUtcStart = null,
+    toUtcExclusiveEnd = null,
+    predicates = [],
+    minAnonymousResponses = 5,
+  },
+) {
+  const answerClauses = buildAnswerPredicateClauses(predicates);
+
+  if (survey.mode === 'anonymous') {
+    // F-12 / F-14 separation: query only anonymous_responses / anonymous_answers /
+    // anonymous_answer_options; never join users or participations.
+    const anonWhere = { surveyId: survey.id };
+    if (answerClauses.length > 0) {
+      anonWhere.AND = answerClauses;
+    }
+
+    const responseCount = await client.anonymousResponse.count({ where: anonWhere });
+    if (responseCount < minAnonymousResponses) {
+      return { suppressed: true };
+    }
+
+    const [groupedRows, multiSelectRows] = await Promise.all([
+      client.anonymousAnswer.groupBy({
+        by: ['questionId', 'optionId', 'ratingValue'],
+        where: { anonymousResponse: { is: anonWhere } },
+        _count: { _all: true },
+      }),
+      client.anonymousAnswerOption.groupBy({
+        by: ['optionId'],
+        where: {
+          anonymousAnswer: {
+            is: { anonymousResponse: { is: anonWhere } },
+          },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+
+    return {
+      suppressed: false,
+      counts: formatGroupedSummaryCounts(responseCount, groupedRows, multiSelectRows),
+    };
+  }
+
+  const responseWhere = { surveyId: survey.id };
+  if (fromUtcStart || toUtcExclusiveEnd) {
+    responseWhere.submittedAt = {};
+    if (fromUtcStart) responseWhere.submittedAt.gte = fromUtcStart;
+    if (toUtcExclusiveEnd) responseWhere.submittedAt.lt = toUtcExclusiveEnd;
+  }
+  if (answerClauses.length > 0) {
+    responseWhere.AND = answerClauses;
+  }
+
+  const [responseCount, groupedRows, multiSelectRows] = await Promise.all([
+    client.response.count({ where: responseWhere }),
+    client.answer.groupBy({
+      by: ['questionId', 'optionId', 'ratingValue'],
+      where: { response: { is: responseWhere } },
+      _count: { _all: true },
+    }),
+    client.answerOption.groupBy({
+      by: ['optionId'],
+      where: { response: { is: responseWhere } },
+      _count: { _all: true },
+    }),
+  ]);
+
+  return {
+    suppressed: false,
+    counts: formatGroupedSummaryCounts(responseCount, groupedRows, multiSelectRows),
+  };
+}
