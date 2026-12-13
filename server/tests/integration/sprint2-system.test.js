@@ -278,6 +278,12 @@ describe('Sprint 2 system tests (Issue #78)', () => {
         ['owner', 204],
         ['otherOwner', 404],
       ];
+      const duplicateCells = [
+        ['anonymous', 401],
+        ['respondent', 403],
+        ['owner', 201],
+        ['otherOwner', 404],
+      ];
       const noOwnerTargetCells = [
         ['anonymous', 401],
         ['respondent', 403],
@@ -287,7 +293,7 @@ describe('Sprint 2 system tests (Issue #78)', () => {
       const matrix = [
         { label: 'PUT /api/owner/surveys/{id}', operation: 'edit', fixture: 'draft', cells: ownerCells, write: true },
         { label: 'DELETE /api/owner/surveys/{id}', operation: 'delete', fixture: 'draft', cells: deleteCells, write: true },
-        { label: 'POST /api/owner/surveys/{id}/duplicate', operation: 'duplicate', fixture: 'draft', cells: ownerCells, write: true },
+        { label: 'POST /api/owner/surveys/{id}/duplicate', operation: 'duplicate', fixture: 'draft', cells: duplicateCells, write: true },
         { label: 'POST /api/owner/surveys', operation: 'create', cells: noOwnerTargetCells, write: true },
         {
           label: 'POST /api/surveys/{id}/responses',
