@@ -3,8 +3,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { validateSessionConfig } from './domain/auth.js';
+import {
+  ANONYMOUS_ANALYSIS_MIN_RESPONSES,
+  resolveAnonymousMinResponses,
+} from './domain/analysis.js';
 
-export { validateSessionConfig };
+export { ANONYMOUS_ANALYSIS_MIN_RESPONSES, validateSessionConfig };
 
 const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const envFile = path.join(serverRoot, '.env');
@@ -39,6 +43,9 @@ export const config = {
   sessionAbsoluteMinutes: readInt('SESSION_ABSOLUTE_MINUTES', 480),
   sessionTtlMinutes: readInt('SESSION_TTL_MINUTES', 60), // deprecated (CHG-03)
   cookieSecure: readBool('COOKIE_SECURE', false),
+  anonymousAnalysisMinResponses: resolveAnonymousMinResponses(
+    process.env.ANONYMOUS_ANALYSIS_MIN_RESPONSES,
+  ),
   databaseUrl: process.env.DATABASE_URL,
   databaseUrlTest: process.env.DATABASE_URL_TEST,
   seedPassword: process.env.SEED_PASSWORD || process.env.DEMO_USER_PASSWORD,

@@ -18,8 +18,16 @@ import {
   findRawAnonymousResponsesPage,
   findRawResponsesPage,
 } from '../../persistence/responses.js';
-import { loadSummaryCounts } from '../../persistence/summaries.js';
+import { loadAnalysisCounts, loadSummaryCounts } from '../../persistence/summaries.js';
 import { buildSurveyCsv, exportFilename } from '../../domain/csv.js';
+import {
+  ANONYMOUS_ANALYSIS_MIN_RESPONSES,
+  SUPPRESSED_ANONYMOUS_BODY,
+  parseAnalysisFilters,
+  resolveAnonymousMinResponses,
+  shouldSuppressAnonymousAnalysis,
+} from '../../domain/analysis.js';
+import { config } from '../../config.js';
 import { validateSurveyInput, validateSurveyMode } from '../../domain/survey.js';
 import { canViewRawResponses, publishSurvey } from '../../domain/publication.js';
 import { aggregate } from '../../domain/summary.js';
@@ -35,6 +43,12 @@ import { parsePagination } from '../pagination.js';
 export const ownerSurveysRouter = Router();
 
 export { encodeCsvCell, neutralizeFormula } from '../../domain/csv.js';
+export {
+  ANONYMOUS_ANALYSIS_MIN_RESPONSES,
+  parseAnalysisFilters,
+  resolveAnonymousMinResponses,
+  shouldSuppressAnonymousAnalysis,
+} from '../../domain/analysis.js';
 
 ownerSurveysRouter.use(loadSession);
 ownerSurveysRouter.use(requireRole('owner'));
@@ -290,6 +304,99 @@ ownerSurveysRouter.get(
 
     res.status(200).json({
       summary: { ...summary, generatedAt: new Date().toISOString() },
+    });
+  }),
+);
+
+ownerSurveysRouter.get(
+  '/:id/analysis',
+  asyncHandler(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+
+    if (!/^\d+$/.test(req.params.id)) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    const surveyId = Number(req.params.id);
+    if (!Number.isSafeInteger(surveyId)) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    const snapshot = await prisma.$transaction(
+      async (tx) => {
+        const survey = await findSurveyById(tx, surveyId);
+        if (!survey || survey.ownerId !== req.user.id) {
+          return { outcome: 'missing' };
+        }
+        if (!['published', 'closed'].includes(survey.status)) {
+          return { outcome: 'draft' };
+        }
+
+        const parsed = parseAnalysisFilters(req.query, survey);
+        if (!parsed.valid) {
+          return { outcome: 'invalid', fields: parsed.fields };
+        }
+
+        const minAnonymousResponses = resolveAnonymousMinResponses(
+          config.anonymousAnalysisMinResponses,
+        );
+        const analysisData = await loadAnalysisCounts(tx, {
+          survey,
+          fromUtcStart: parsed.fromUtcStart,
+          toUtcExclusiveEnd: parsed.toUtcExclusiveEnd,
+          predicates: parsed.predicates,
+          minAnonymousResponses,
+        });
+
+        if (
+          analysisData.suppressed ||
+          shouldSuppressAnonymousAnalysis(
+            survey.mode,
+            analysisData.counts.responseCount,
+            minAnonymousResponses,
+          )
+        ) {
+          return { outcome: 'suppressed' };
+        }
+
+        const summary = aggregate(survey, analysisData.counts);
+        return {
+          outcome: 'ok',
+          summary: { ...summary, generatedAt: new Date().toISOString() },
+          filters: {
+            from: parsed.from,
+            to: parsed.to,
+            answerFilters: parsed.answerFilters,
+          },
+        };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+
+    if (snapshot.outcome === 'missing') {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+    if (snapshot.outcome === 'draft') {
+      res
+        .status(409)
+        .json(errorBody('INVALID_STATE_TRANSITION', 'Analysis is available after publishing'));
+      return;
+    }
+    if (snapshot.outcome === 'invalid') {
+      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', snapshot.fields));
+      return;
+    }
+    if (snapshot.outcome === 'suppressed') {
+      res.status(200).json(SUPPRESSED_ANONYMOUS_BODY);
+      return;
+    }
+
+    res.status(200).json({
+      summary: snapshot.summary,
+      filters: snapshot.filters,
     });
   }),
 );

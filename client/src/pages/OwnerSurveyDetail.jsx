@@ -385,6 +385,20 @@ export default function OwnerSurveyDetail() {
                 </Link>
                 {(survey.status === 'published' || survey.status === 'closed') && (
                   <Link
+                    to={`/owner/surveys/${id}/analysis`}
+                    data-testid="view-analysis-link"
+                    style={{
+                      color: '#2563eb',
+                      fontWeight: 500,
+                      fontSize: '0.9rem',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Advanced analysis →
+                  </Link>
+                )}
+                {(survey.status === 'published' || survey.status === 'closed') && (
+                  <Link
                     to={`/owner/surveys/${id}/responses`}
                     style={{
                       color: '#2563eb',
