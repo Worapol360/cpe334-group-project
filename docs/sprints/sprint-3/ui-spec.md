@@ -2,8 +2,8 @@
 
 | Item | Value |
 |---|---|
-| Sprint | 3 (F-12 and F-13 only) |
-| Version | v0.1 |
+| Sprint | 3 (F-12 … F-15) |
+| Version | v0.2 |
 | Date | 2026-12-13 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
@@ -40,8 +40,36 @@ Shared conventions remain unchanged: navbar/session behavior, role guards, inlin
 
 Testids: `survey-mode`, `anonymous-notice`, `anonymous-confirmation`, `anonymous-history-{surveyId}`, `export-csv`, `export-loading`, `export-error`, `export-retry`.
 
+## F-14 Advanced analysis and filtering
+
+| Screen / element | Behaviour |
+|---|---|
+| `/owner/surveys/:id/analysis` | Owner-only analysis screen for published/closed surveys. Date controls accept inclusive UTC calendar dates; labels/tooltips state the UTC rule. Anonymous mode disables date controls and explains that anonymous answers have no submitted time. |
+| Answer filters | Offer one selector per supported question (`single_choice`, `multi_select`, `rating`); allow selecting option IDs or rating 1–5. Free-text questions are not filterable. Show selected filter chips and a Clear filters control. |
+| Compare | Optional Compare mode has two independent filter panels and summary cards; each is fetched separately and each anonymous side is independently suppressed. Do not compare or infer counts from a suppressed side. |
+| Loading / success | Show skeletons while fetching; on success render only F-05 aggregate values for matching responses, with the filtered response count and F-05 percentage semantics. No raw answer rows. |
+| Empty / privacy suppression | Identified zero-result filter shows the ordinary F-05 empty summary. Anonymous result below five shows only "Results are hidden to protect respondent anonymity"; do not show count, chart labels with counts, option values, rating distribution, or response rows. |
+| Error | `analysis-error` with Retry for network/5xx. Validation 422 renders `fields[]` beside the responsible filter. 401/403/404/409 show safe login/not-allowed/not-found/draft messaging and no Retry. |
+| Responsive/accessibility | Filters wrap and stack at 375 px without horizontal scrolling; labels are associated with controls; compare sections and suppression messages are screen-reader accessible. |
+
+Testids: `analysis-from`, `analysis-to`, `analysis-filter-question-{questionId}`, `analysis-filter-value-{value}`, `analysis-clear`, `analysis-compare`, `analysis-panel-a`, `analysis-panel-b`, `analysis-loading`, `analysis-empty`, `analysis-suppressed`, `analysis-error`, `analysis-retry`, `analysis-response-count`.
+
+## F-15 Hardening
+
+| Screen / element | Behaviour |
+|---|---|
+| `/login` | Existing generic credential error remains identical for unknown account and wrong password. For 429, show a generic rate-limit message and retry countdown using `Retry-After`; never say whether an account exists. Do not add account lockout UI or account recovery. |
+| State-changing requests | Existing screens display standard 403 `FORBIDDEN` feedback for rejected Origin/Referer requests without exposing the received/allowed origins. No new UI route or token prompt. |
+| Race outcomes | Existing detail/edit/close/delete/duplicate/eligibility UI renders the server's 404 not-found or 409 state-conflict state; never show success for a zero-row conditional update. F-03 publish's established 403 for another Owner remains unchanged. |
+| E2E compatibility | Browser state-changing requests use an origin configured in `CORS_ALLOWED_ORIGINS`; non-browser API clients with Origin, Referer and Fetch Metadata absent remain allowed by the explicit middleware decision. Existing screen flows and pagination do not change. |
+
+## F-14/F-15 non-changes
+
+No new screen is added for account lockout, password reset, 2FA, CAPTCHA, or pagination. F-15 is middleware and error-state hardening only; F-14 adds only the analysis route.
+
 ## Revision history
 
 | Version | Date | Change | Reason |
 |---|---|---|---|
 | v0.1 | 2026-12-13 | Initial F-12/F-13 UI contract | Issue #87 |
+| v0.2 | 2026-12-13 | Added F-14 analysis/filter and F-15 hardening UI behavior | Issue #87 |

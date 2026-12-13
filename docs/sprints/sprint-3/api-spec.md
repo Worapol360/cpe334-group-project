@@ -2,16 +2,16 @@
 
 | Item | Value |
 |---|---|
-| Sprint | 3 (F-12 and F-13 only) |
-| Version | v0.1 |
+| Sprint | 3 (F-12 … F-15) |
+| Version | v0.2 |
 | Date | 2026-12-13 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `feature-specs.md`, `ui-spec.md`, `tests.md` (this folder); `../../system-sds.md` §6 (conventions/error envelope/status policy), §7 (role matrix) |
 
-All routes use the Sprint 2 error envelope: `{ "error": { "code": "...", "message": "...", "fields": [...]? } }`. Status policy: 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 409 `DUPLICATE_RESPONSE` / `SURVEY_NOT_OPEN` / `INVALID_STATE_TRANSITION`, 422 `VALIDATION_ERROR` with `fields[]`, 500 `INTERNAL_ERROR`. Identity and role come only from the Lab 7 session. Session policy remains `SESSION_IDLE_MINUTES` default 30 and `SESSION_ABSOLUTE_MINUTES` default 480; deprecated `SESSION_TTL_MINUTES` is ignored. All newly written timestamps come from application `new Date()`, not SQL `CURRENT_TIMESTAMP`.
+All routes use the Sprint 2 error envelope: `{ "error": { "code": "...", "message": "...", "fields": [...]? } }`. Status policy: 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 409 `DUPLICATE_RESPONSE` / `SURVEY_NOT_OPEN` / `INVALID_STATE_TRANSITION`, 422 `VALIDATION_ERROR` with `fields[]`, 429 `RATE_LIMITED` with `Retry-After`, 500 `INTERNAL_ERROR`. Identity and role come only from the Lab 7 session. Session policy remains `SESSION_IDLE_MINUTES` default 30 and `SESSION_ABSOLUTE_MINUTES` default 480; deprecated `SESSION_TTL_MINUTES` is ignored. All newly written timestamps come from application `new Date()`, not SQL `CURRENT_TIMESTAMP`.
 
-ID ranges: AC-F12-01..11, AC-F13-01..12; see `tests.md` for the one-to-one STS mapping.
+ID ranges: AC-F12-01..11, AC-F13-01..12, AC-F14-01..13, AC-F15-01..13; see `tests.md` for STS mappings.
 
 ---
 
@@ -158,8 +158,109 @@ Build the complete CSV snapshot before sending response headers/body so an error
 |---|---|---|---|
 | `GET /api/owner/surveys/{id}/export.csv` | Owning Owner; published/closed; no query parameters | 200 CSV as defined above | 401 `UNAUTHENTICATED`; 403 `FORBIDDEN`; 404 `NOT_FOUND`; 409 `INVALID_STATE_TRANSITION` (draft); 422 `VALIDATION_ERROR` with `fields[]` (unsupported query parameter); 500 `INTERNAL_ERROR` |
 
+---
+
+## F-14 Advanced analysis and filtering
+
+### `GET /api/owner/surveys/{id}/analysis`
+
+Owner-only for an owned survey in `published` or `closed` status. Existing F-05 `GET /api/owner/surveys/{id}/summary` remains unchanged and unfiltered.
+
+Query parameters:
+
+| Parameter | Rule |
+|---|---|
+| `from` | Optional real UTC calendar date `YYYY-MM-DD`; inclusive from midnight UTC. |
+| `to` | Optional real UTC calendar date `YYYY-MM-DD`; inclusive through that date by querying before following midnight UTC. |
+| `answerFilters` | Optional URL-encoded JSON array (1–20 unique questions): `[{"questionId":42,"values":[71,72]}]`. Values within a filter are OR; filters across question IDs are AND. Multi-select matches if any selected option is in `values`. |
+
+Supported `answerFilters` question types: `single_choice` and `multi_select` option IDs; `rating` integer values 1–5. Values must belong to the specified question. `free_text`, invalid/duplicate values, malformed JSON, unknown/foreign question/option, duplicate question IDs, more than 20 filters, invalid dates or `from > to` → 422 `VALIDATION_ERROR` with field-specific `fields[]`. For anonymous surveys any `from` or `to` is invalid because anonymous answers have no submitted timestamp; participation time is not joinable to answers.
+
+Example:
+
+```http
+GET /api/owner/surveys/31/analysis?from=2026-12-01&to=2026-12-31&answerFilters=%5B%7B%22questionId%22%3A42%2C%22values%22%3A%5B71%5D%7D%5D
+```
+
+Normal success `200` reuses the F-05 summary calculation and response fields:
+
+```json
+{
+  "summary": {
+    "surveyId": 31,
+    "responseCount": 2,
+    "generatedAt": "2026-12-13T06:00:00.000Z",
+    "questions": [{ "questionId": 42, "type": "single_choice", "options": [
+      { "optionId": 71, "count": 1, "percent": 50.0 },
+      { "optionId": 72, "count": 1, "percent": 50.0 }
+    ] }]
+  },
+  "filters": {
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "answerFilters": [{ "questionId": 42, "values": [71, 72] }]
+  }
+}
+```
+
+`responseCount` is the filtered response count and denominator. For multi-select, option percentages use that denominator and may sum above 100%. For each Compare side the UI makes an independent request with its own filter context.
+
+Anonymous survey with fewer than `ANONYMOUS_ANALYSIS_MIN_RESPONSES` (config constant, default 5, cannot be lower) returns exactly:
+
+```json
+{ "suppressed": true, "message": "Results are hidden to protect respondent anonymity" }
+```
+
+Do not include count, question/option/rating values, `generatedAt`, or raw rows in a suppressed response. At exactly five or more, return normal aggregate output. Identified surveys have no minimum. All successes set `Cache-Control: no-store`; no mode-specific response joins anonymous answers to users/participations.
+
+| Method & path | Auth | Success | Errors |
+|---|---|---|---|
+| `GET /api/owner/surveys/{id}/analysis` | Owning Owner; published/closed | 200 summary or anonymous suppression body | 401 `UNAUTHENTICATED`; 403 `FORBIDDEN`; 404 `NOT_FOUND` (unknown/other Owner); 409 `INVALID_STATE_TRANSITION` (draft); 422 `VALIDATION_ERROR` with `fields[]` (invalid filters or anonymous date range); 500 `INTERNAL_ERROR` |
+
+The DB predicate uses UTC instants calculated by application code; DB session timezone cannot shift date boundaries. Filtered summary reads one consistent snapshot. This endpoint never returns individual response rows.
+
+---
+
+## F-15 Hardening
+
+### Login rate limiting — `POST /api/auth/login`
+
+Defaults are `LOGIN_RATE_LIMIT_MAX_ATTEMPTS=5` and `LOGIN_RATE_LIMIT_WINDOW_MINUTES=15`. Count credential failures by normalized account identifier + client IP pair. The first five failed credential checks return the same generic 401 `INVALID_CREDENTIALS` for known and unknown accounts. When five failures are in the rolling window, subsequent requests for the pair return:
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 900
+Content-Type: application/json
+```
+
+```json
+{ "error": { "code": "RATE_LIMITED", "message": "Too many failed login attempts. Try again later." } }
+```
+
+`Retry-After` is the integer seconds until the oldest failure leaves the window. A successful login deletes the pair's failure rows. Do not set account-wide lockout or return an email-existence signal.
+
+### Origin/Referer gate — state-changing methods
+
+For `POST`, `PUT`, `PATCH` and `DELETE`, validate before route/session processing. `OPTIONS` preflight and safe `GET`/`HEAD` do not use this mutation gate. If `Origin` is present, its exact scheme/host/port must be in `CORS_ALLOWED_ORIGINS`; if `Referer` is also present, its parsed origin must match that same allowed origin. Without Origin, validate Referer if present. If both are absent, allow only when `Sec-Fetch-Site`, `Sec-Fetch-Mode` and `Sec-Fetch-Dest` are also absent (non-browser API client). Any mismatch or malformed Referer → 403 `FORBIDDEN` in the standard safe envelope; perform no login credential check or business mutation.
+
+### Conditional mutation race response policy
+
+On zero affected rows, re-read before returning. Missing survey → 404 `NOT_FOUND`; existing wrong owner follows existing route policy; existing but invalid status → 409 `INVALID_STATE_TRANSITION`; still-owned and expected state despite zero rows → safe 500 `INTERNAL_ERROR`.
+
+| Endpoint | Other Owner | Missing after re-read | Existing wrong state |
+|---|---|---|---|
+| `POST /api/owner/surveys/{id}/publish` (F-03) | 403 `FORBIDDEN` | 404 | 409 |
+| `PUT /api/owner/surveys/{id}` (F-06 edit) | 404 `NOT_FOUND` | 404 | 409 |
+| `POST /api/owner/surveys/{id}/close` (F-08) | 404 `NOT_FOUND` | 404 | 409 |
+| `DELETE /api/owner/surveys/{id}` (F-06 delete) | 404 `NOT_FOUND` | 404 | 409 |
+| `POST /api/owner/surveys/{id}/duplicate` (F-06 duplicate source) | 404 `NOT_FOUND` | 404 | 409 |
+| `PUT /api/owner/surveys/{id}/eligibility` (F-09) | 404 `NOT_FOUND` | 404 | 409 |
+
+Existing authentication/role/session behavior applies: route group `loadSession` renews Lab 7 idle activity after Origin validation and before role/ownership/state checks. Login has no session middleware; the limiter checks eligibility before credentials and records/clears failures based on the auth result.
+
 ## Revision history
 
 | Version | Date | Change | Reason |
 |---|---|---|---|
 | v0.1 | 2026-12-13 | Initial F-12/F-13 API contract, AC-F12-01..11 and AC-F13-01..12 | Issue #87; decisions D-26..D-39 |
+| v0.2 | 2026-12-13 | Added F-14/F-15 API contracts, AC-F14-01..13 and AC-F15-01..13 | Issue #87; decisions D-40..D-48 |
