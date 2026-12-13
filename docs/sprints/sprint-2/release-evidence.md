@@ -62,7 +62,7 @@
 
 ## 3. Baseline FR / BR / NFR Traceability Summary
 
-Full item-by-item mapping is maintained in `docs/traceability.md` (v0.10):
+Full item-by-item mapping is maintained in `docs/traceability.md` (v0.11):
 
 - **Functional Requirements:** `FR-01`..`FR-11` (Sprint 1) and `FR-12`..`FR-17` (Sprint 2) are all **Implemented & Executed — Pass** (`17/20` FRs delivered; `FR-18`..`FR-20` planned for Sprint 3).
 - **Business Rules:** `BR-01`..`BR-11` are all **Enforced & Verified — Pass** (`11/12` BRs delivered; `BR-12` anonymous separation planned for Sprint 3).

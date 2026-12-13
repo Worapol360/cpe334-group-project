@@ -3,13 +3,13 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.16 |
+| Version | v0.17 |
 | Date | 2026-12-13 |
 | Status | **Executed — Sprint 2 Release Candidate (`v0.2.0-sprint2`)** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `feature-specs.md`, `api-spec.md`, `ui-spec.md` (this folder); `../sprint-1/tests.md` (Sprint 1 STS + Product DoD; TC-F03-04 expectation updated per F-08) |
 
-Feature-level test specifications (STS) are in §5, system-level tests in §3, the Sprint 2 Definition of Done in §4 and the **Consistency check** in §6. Sprint 1 test coverage remains unchanged except for the TC-F03-04 transition expectation revised by F-08 (CHG-05); every Sprint 2 feature names its protecting Sprint 1 tests. PR #81 registers four Sprint 1 F-01 regression tests (TC-INT-10..13, §3) bound to Sprint 1 ACs. Issue #78 adds TC-INT-14..20 and TC-E2E-08..12; these are planned and have not been run.
+Feature-level test specifications (STS) are in §5, system-level tests in §3, the Sprint 2 Definition of Done in §4 and the **Consistency check** in §6. Sprint 1 test coverage remains unchanged except for the TC-F03-04 transition expectation revised by F-08 (CHG-05); every Sprint 2 feature names its protecting Sprint 1 tests. PR #81 registers four Sprint 1 F-01 regression tests (TC-INT-10..13, §3) bound to Sprint 1 ACs. Issue #78 adds TC-INT-14..20 and TC-E2E-08..12; all automated cases have been executed and passed (see §10, CI Run `49074172745`).
 
 ## 1. Conventions
 
@@ -31,8 +31,8 @@ Feature-level test specifications (STS) are in §5, system-level tests in §3, t
 | F-09 | 9 | 16 |
 | F-10 | 10 | 17 |
 | F-11 | 9 | 11 |
-| System (Sprint 2 extension of TEST-01 + PR #81 Sprint 1 F-01 regression + Issue #78) | – | 20 |
-| **Total** | **59** | **106** |
+| System (Sprint 2 extension of TEST-01 + PR #81 Sprint 1 F-01 regression + Issue #78) | – | 21 |
+| **Total** | **59** | **107** |
 
 ## 3. System-level tests (Sprint 2)
 
@@ -55,7 +55,7 @@ PR #81 regression tests (Sprint 1 F-01; ad-hoc `TC-PR81-01..04` in `server/tests
 
 ### System tests (Issue #78)
 
-All cases below are **Planned (not run)**. Use the existing API/DB test harness and Playwright setup; do not change any source or test file as part of this test-contract change.
+All automated cases below (`TC-INT-14..20`, `TC-E2E-08..12`) are **Executed — Pass** in CI Run `49074172745` (`sprint2-staging` @ `3036777`, PR #86; see §10 for pass/fail/skip counts).
 
 | Test | Level | ACs covered | Preconditions | Steps | Expected result |
 |---|---|---|---|---|---|
@@ -151,16 +151,16 @@ Run the unchanged Sprint 1 suites protecting F-01..F-05 and Lab 7 alongside the 
 
 Sprint 2 (or a feature in it) is **Done** only when all hold:
 
-- [ ] Contract implemented exactly as specified in `feature-specs.md` / `api-spec.md` / `ui-spec.md` (UI, API, data).
-- [ ] All planned tests for the feature executed; meaningful tests passing; failed/skipped tests disclosed.
-- [ ] Negative, boundary, concurrency and role/ownership tests included and passing (401/403/404/409/422 per feature).
-- [ ] Persistence verified through the real test database (not mock-only).
-- [ ] TDD evidence kept for rule work (failing → passing, commit IDs).
-- [ ] Sprint 1 protecting tests (listed per feature) still pass on the feature branch.
-- [ ] PR reviewed by the teammate with a specific check/finding; author did not approve own PR.
-- [ ] Feature merged into the Sprint 2 integration branch; TC-INT-08/09 pass there.
-- [ ] `traceability.md`, `system-sds.md`, `features.md` and this file updated with executed results.
-- [ ] No secrets in Git; synthetic data only; no Sprint 3 (F-12..F-15) code or contracts touched.
+- [x] Contract implemented exactly as specified in `feature-specs.md` / `api-spec.md` / `ui-spec.md` (UI, API, data) — PRs #80–#86; CHG-06 confirmed in PR #94 review.
+- [x] All planned automated tests for the feature executed; meaningful tests passing; failed/skipped tests disclosed — 266/266 pass (0 fail, 0 skip) in CI Run `49074172745` (see §10); manual checklist `TC-MAN-03` supplemented by 43 automated Playwright E2E specs (incl. 375 px viewport & UI state checks).
+- [x] Negative, boundary, concurrency and role/ownership tests included and passing (401/403/404/409/422 per feature) — `TC-INT-14`, `TC-INT-16..20`, and feature negative suites.
+- [x] Persistence verified through the real test database (not mock-only) — real PostgreSQL 16 test DB with all 7 migrations (`001, 002, 004–008`) applied cleanly.
+- [x] TDD evidence kept for rule work (failing → passing, commit IDs) — preserved across PRs #81–#86 (e.g., `3ff7aad` → `ae9de70`, `f6126a0` → `5cdc723`).
+- [x] Sprint 1 protecting tests (listed per feature) still pass on the feature branch — full Sprint 1 Unit/API/Integration/E2E suites pass (0 modified/disabled).
+- [x] PR reviewed by the teammate with a specific check/finding; author did not approve own PR — PRs #80–#86 peer-reviewed; PR #94 reviewed & approved by `Worapol360`.
+- [x] Feature merged into the Sprint 2 integration branch; `TC-INT-08/09` and `TC-INT-14..20` pass there — merged into `sprint2-staging`, CI Run `49074172745` & `49077642578` success.
+- [x] `traceability.md` (v0.11), `system-sds.md`, `features.md`, `release-evidence.md`, and this file (v0.17) updated with executed results.
+- [x] No secrets in Git; synthetic data only; no Sprint 3 (`F-12`..`F-15`) code or contracts touched — verified via `git grep` secret scan.
 
 ## 5. Feature-level test specification (STS)
 
@@ -408,6 +408,7 @@ Disposition: tracked in Issue #91 (`[S3] F-15 Hardening + system regression`), t
 | v0.14 | 2026-12-13 | Replaced the follow-up issue placeholder with `Issue #<N>` for the concurrent-delete race limitation | PR #78 review follow-up |
 | v0.15 | 2026-12-13 | Recorded Sprint 2 execution summary (266/266 automated tests passing in CI Run `49074172745` on `sprint2-staging` @ `3036777`), linked concurrent-delete follow-up to Issue #91, and cross-referenced `release-evidence.md` | Issue #79 (S2-06 release) |
 | v0.16 | 2026-12-13 | Addressed PR #94 review findings: marked `TC-E2E-12` (`e2e/f02.spec.js`, commit `5319f99`) as implemented/passing, confirmed CHG-06, and corrected migration list to 7 migrations (`001, 002, 004–008`) | PR #94 review |
+| v0.17 | 2026-12-13 | Addressed PR #94 re-review: updated §2 counts to 21/107, updated §3 Issue #78 status from Planned to Executed — Pass, and checked off §4 Definition of Done with evidence references | PR #94 re-review |
 
 ## 10. Sprint 2 execution summary (`v0.2.0-sprint2`)
 

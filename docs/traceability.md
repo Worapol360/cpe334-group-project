@@ -1,6 +1,6 @@
 # Requirements Traceability
 
-Version v0.10 – 2026-12-13 (Sprint 2 release execution results recorded for Issue #79; prior v0.9 – 2026-12-13). Chain: **Requirement → Feature/Responsibility → Sprint → AC → Planned test → Result**. Sprint 1 execution results are in `sprints/sprint-1/tests.md` §6; Sprint 2 execution & release records are in `sprints/sprint-2/tests.md` §10 and `sprints/sprint-2/release-evidence.md`.
+Version v0.11 – 2026-12-13 (PR #94 review fixes: CHG-06 confirmed/closed, TC-E2E-12 executed/pass, coverage counts aligned to 59 AC / 107 tests; prior v0.10 – 2026-12-13). Chain: **Requirement → Feature/Responsibility → Sprint → AC → Planned test → Result**. Sprint 1 execution results are in `sprints/sprint-1/tests.md` §6; Sprint 2 execution & release records are in `sprints/sprint-2/tests.md` §10 and `sprints/sprint-2/release-evidence.md`.
 
 ## 1. Functional requirements
 
@@ -89,7 +89,7 @@ System tests from Issue #78 (PR #86, merged into `sprint2-staging` @ `3036777`) 
 | Every FR/BR/NFR has a feature/responsibility and sprint | Yes (§1–3) |
 | Every Sprint 1 requirement has ≥ 1 AC and ≥ 1 planned test | Yes |
 | Every Issue #78 system test maps to valid ACs | Yes: 12/12 TCs (`TC-INT-14..20`, `TC-E2E-08..12`) executed and passing in CI #49074172745; AC-F02-09 is Sprint 1, all others are Sprint 2. |
-| Requirements without elaborated AC/tests | FR-18..20, BR-12, NFR-11, NFR-12 – planned for Sprint 3; FR-12..17 and BR-04..BR-11 elaborated in the Sprint 2 contracts (`sprints/sprint-2/`, 59 AC / 106 planned tests, all "Planned (not run)") |
+| Requirements without elaborated AC/tests | FR-18..20, BR-12, NFR-11, NFR-12 – planned for Sprint 3; FR-12..17 and BR-04..BR-11 elaborated and verified in Sprint 2 (`sprints/sprint-2/`, 59 AC / 107 tests, executed — Pass in CI #49074172745) |
 | Requirements without owner feature | None |
 
 ## 5. Approved changes log
