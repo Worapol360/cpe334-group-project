@@ -2,7 +2,7 @@
 # CI — "test-and-docker" (Issue L5-04 / #28)
 # ##############################################################################
 # WHAT THIS WORKFLOW DOES
-#   On every pull request into sprint1-staging, sprint2-staging or main it:
+#   On every pull request into sprint1-staging, sprint2-staging, sprint3-staging or main it:
 #     1) starts an ephemeral PostgreSQL 16 service container (app + test DBs),
 #     2) installs dependencies, runs Prisma generate/migrate/seed,
 #     3) runs the three suites: unit -> API+integration -> E2E (Playwright),
@@ -36,7 +36,7 @@ name: CI
 # ------------------------------------------------------------------------------
 on:
   pull_request:
-    branches: [sprint1-staging, sprint2-staging, main]
+    branches: [sprint1-staging, sprint2-staging, sprint3-staging, main]
   workflow_call:
   workflow_dispatch:
 
