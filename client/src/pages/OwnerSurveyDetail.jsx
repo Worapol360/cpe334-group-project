@@ -20,6 +20,71 @@ export default function OwnerSurveyDetail() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(null);
+  const [exported, setExported] = useState(false);
+
+  async function handleExport() {
+    if (exporting) return;
+    setExporting(true);
+    setExportError(null);
+    setExported(false);
+    try {
+      const res = await fetch(`/api/owner/surveys/${id}/export.csv`, {
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        let body = null;
+        try {
+          body = await res.json();
+        } catch {
+          body = null;
+        }
+        const serverMessage = body?.error?.message;
+        if (res.status === 401) {
+          setExportError({ retryable: false, message: 'Authentication required' });
+        } else if (res.status === 403) {
+          setExportError({ retryable: false, message: 'You are not allowed to export this survey' });
+        } else if (res.status === 404) {
+          setExportError({ retryable: false, message: 'Survey not found' });
+        } else if (res.status === 409) {
+          setExportError({
+            retryable: false,
+            message: serverMessage || 'Export is available after publishing',
+          });
+        } else if (res.status === 422) {
+          setExportError({ retryable: false, message: serverMessage || 'Invalid export request' });
+        } else {
+          setExportError({
+            retryable: true,
+            message: 'Failed to export CSV. Check your connection and try again.',
+          });
+        }
+        return;
+      }
+
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const match = /filename="([^"]+)"/.exec(disposition);
+      const filename = match ? match[1] : `survey-${id}-results.csv`;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExported(true);
+    } catch {
+      setExportError({
+        retryable: true,
+        message: 'Failed to export CSV. Check your connection and try again.',
+      });
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function handlePublish() {
     setPublishing(true);
@@ -331,6 +396,63 @@ export default function OwnerSurveyDetail() {
                     View raw responses →
                   </Link>
                 )}
+                {(survey.status === 'published' || survey.status === 'closed') && (
+                  <button
+                    type="button"
+                    data-testid="export-csv"
+                    onClick={handleExport}
+                    disabled={exporting}
+                    aria-busy={exporting}
+                    style={{
+                      padding: '0.5rem 1.25rem',
+                      borderRadius: '4px',
+                      border: '1px solid #2563eb',
+                      background: '#2563eb',
+                      color: '#fff',
+                      fontWeight: 500,
+                      cursor: exporting ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    {exporting ? 'Exporting…' : 'Export CSV'}
+                  </button>
+                )}
+                {survey.status === 'draft' && (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="export-csv"
+                      disabled
+                      style={{
+                        padding: '0.5rem 1.25rem',
+                        borderRadius: '4px',
+                        border: '1px solid #d1d5db',
+                        background: '#f3f4f6',
+                        color: '#9ca3af',
+                        fontWeight: 500,
+                        cursor: 'not-allowed',
+                      }}
+                    >
+                      Export CSV
+                    </button>
+                    <span style={{ fontSize: '0.8rem', color: '#6b7280' }}>
+                      Export is available after publishing
+                    </span>
+                  </>
+                )}
+                {exporting && (
+                  <span
+                    data-testid="export-loading"
+                    role="status"
+                    style={{ fontSize: '0.85rem', color: '#4b5563' }}
+                  >
+                    Preparing CSV…
+                  </span>
+                )}
+                {exported && !exporting && (
+                  <span role="status" style={{ fontSize: '0.85rem', color: '#166534' }}>
+                    Export downloaded.
+                  </span>
+                )}
               </div>
             </div>
 
@@ -379,6 +501,43 @@ export default function OwnerSurveyDetail() {
                 }}
               >
                 {duplicateError}
+              </div>
+            )}
+
+            {exportError && (
+              <div
+                data-testid="export-error"
+                role="alert"
+                style={{
+                  color: '#dc2626',
+                  background: '#fee2e2',
+                  padding: '1rem',
+                  borderRadius: '4px',
+                  marginBottom: '1rem',
+                }}
+              >
+                <p style={{ margin: exportError.retryable ? '0 0 0.5rem 0' : 0, overflowWrap: 'anywhere' }}>
+                  {exportError.message}
+                </p>
+                {exportError.retryable && (
+                  <button
+                    type="button"
+                    data-testid="export-retry"
+                    onClick={handleExport}
+                    disabled={exporting}
+                    style={{
+                      padding: '0.5rem 1rem',
+                      borderRadius: '4px',
+                      border: 'none',
+                      background: '#dc2626',
+                      color: '#fff',
+                      fontWeight: 500,
+                      cursor: exporting ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    Retry
+                  </button>
+                )}
               </div>
             )}
 

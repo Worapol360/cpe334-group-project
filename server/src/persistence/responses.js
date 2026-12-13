@@ -379,3 +379,39 @@ export async function findRawAnonymousResponsesPage(prisma, { surveyId, ownerId,
   return { total, responses };
 }
 
+const EXPORT_ANSWER_SELECT = {
+  questionId: true,
+  textValue: true,
+  ratingValue: true,
+  option: { select: { label: true } },
+  answerOptions: {
+    select: {
+      optionId: true,
+      option: { select: { position: true, label: true } },
+    },
+  },
+};
+
+export async function findExportIdentifiedResponses(client, surveyId, ownerId) {
+  return client.response.findMany({
+    where: { surveyId, survey: { is: { ownerId } } },
+    orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+    select: {
+      submittedAt: true,
+      respondent: { select: { id: true, displayName: true, email: true } },
+      answers: { select: EXPORT_ANSWER_SELECT },
+    },
+  });
+}
+
+export async function findExportAnonymousResponses(client, surveyId, ownerId) {
+  return client.anonymousResponse.findMany({
+    where: { surveyId, survey: { is: { ownerId } } },
+    orderBy: { displayOrderKey: 'asc' },
+    select: {
+      answers: { select: EXPORT_ANSWER_SELECT },
+    },
+  });
+}
+
+
