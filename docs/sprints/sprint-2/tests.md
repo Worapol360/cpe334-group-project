@@ -3,7 +3,7 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.11 |
+| Version | v0.12 |
 | Date | 2026-12-13 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
@@ -179,7 +179,7 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F06-08 | 08 | API | invalid bodies (AC-F06-08 set) | PUT | 422 `fields[]`; original structure intact |
 | TC-F06-09 | 09 | Integration | fault injected on 2nd question re-insert | PUT | safe error envelope; original structure intact (rollback) |
 | TC-F06-10 | 10 | E2E | owner draft in UI | edit/save invalid form/delete with confirm/duplicate | states render, inline errors, redirect and list update |
-| TC-F06-11 | 02, 07 | API/DB | draft; publish and delete sent in parallel | race | exactly one succeeds, loser 409; no partial rows |
+| TC-F06-11 | 02, 07 | API/DB | draft; publish and delete sent in parallel | race | exactly one winner and one loser: publish 200 and delete 409 leaves the survey published, or delete 200/204 and publish 404 leaves the survey gone; never both succeed, publish 409 with the row missing, or a survey both deleted and published |
 | TC-F06-12 | 01 | API/DB | owner draft; PUT body also carries another owner's `ownerId`, `status:"published"`, `mode:"anonymous"` and `role:"admin"` | `PUT /api/owner/surveys/{id}` | 200 with the edit applied; ownerId/status/mode/publishedAt and user roles unchanged in the DB |
 
 ### F-07 Additional question types
@@ -388,3 +388,4 @@ Eligibility cap of 200 ids (D-13, confirmed); no eligibility import/CSV; raw vie
 | v0.9 | 2026-12-13 | Closed Issue #78 contract gaps: aligned respondents-list permission with SDS while retaining CHG-06 pending status; specified TC-E2E-12 path/title, Lab 7 DB timestamp setup, and allowed publish/edit/delete race outcomes | Issue #78 follow-up |
 | v0.10 | 2026-12-13 | Added TC-INT-19 for the concurrent publish/edit regression and updated system/total planned counts to 20 system tests and 106 total tests | Issue #78 |
 | v0.11 | 2026-12-13 | Added TC-INT-20 for publish/delete race handling and updated system/total planned counts to 21 system tests and 107 total tests | Issue #78 follow-up |
+| v0.12 | 2026-12-13 | Corrected TC-F06-11 publish/delete race outcomes: a delete winner means the publish loser returns 404, not 409 | CHG-11, found by TC-INT-16 in Issue #78 |

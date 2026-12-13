@@ -107,5 +107,6 @@ Every new system-level test is **Planned (not run)** and maps to an existing acc
 | CHG-08 | 2026-12-13 | Added planned Issue #78 system-test mappings TC-INT-14..18 and TC-E2E-08..12, with explicit open contract confirmations | Team (issue #78) | `docs/sprints/sprint-2/tests.md`, this file |
 | CHG-09 | 2026-12-13 | Followed up Issue #78 system-test contract: synchronized CHG-06 SDS references while leaving its approval pending; specified the Lab 7 integration fixture, TC-E2E-12 file/title, and publish/edit/delete race outcomes | Team (issue #78) | `docs/system-sds.md` (§6.1, §7), `docs/sprints/sprint-2/tests.md`, this file |
 | CHG-10 | 2026-12-13 | Added planned TC-INT-20 for the publish/delete race, preserving F-03 publish status semantics and checking the F-06 other-owner 404 rule | Team (issue #78) | `docs/sprints/sprint-2/tests.md`, this file |
+| CHG-11 | 2026-12-13 | Corrected TC-F06-11: a deleted survey is not found, so publish returns 404 when delete wins; the publish winner still returns 200 and causes delete to return 409. Found by TC-INT-16 in Issue #78 | Team (issue #78) | `docs/sprints/sprint-2/tests.md` (TC-F06-11, TC-INT-16), this file |
 
 *(Add a row for each later change; never delete rows.)*
