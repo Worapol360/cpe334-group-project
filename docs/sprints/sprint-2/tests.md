@@ -3,7 +3,7 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.13 |
+| Version | v0.14 |
 | Date | 2026-12-13 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
@@ -386,7 +386,7 @@ Risk: **low** — the conditional write makes no change; this is only an incorre
 
 The related `DELETE /api/owner/surveys/{id}` and `PUT /api/owner/surveys/{id}/eligibility` paths re-check for a missing survey and return 404. `POST /api/owner/surveys/{id}/duplicate` returns 404 when its transactional source lookup finds the survey missing; a delete after that read is outside this status-only follow-up.
 
-Disposition: tracked in Issue #[ISSUE_NUMBER_TO_FILL], target: Sprint 3 hardening (F-15) before 2026-12-13
+Disposition: tracked in Issue #<N>, target: Sprint 3 hardening (F-15) before 2026-12-13
 
 ## 9. Revision history
 
@@ -405,3 +405,4 @@ Disposition: tracked in Issue #[ISSUE_NUMBER_TO_FILL], target: Sprint 3 hardenin
 | v0.11 | 2026-12-13 | Added TC-INT-20 for publish/delete race handling and updated system/total planned counts to 21 system tests and 107 total tests | Issue #78 follow-up |
 | v0.12 | 2026-12-13 | Corrected TC-F06-11 publish/delete race outcomes: a delete winner means the publish loser returns 404, not 409 | CHG-11, found by TC-INT-16 in Issue #78 |
 | v0.13 | 2026-12-13 | Registered the concurrent-delete status mismatch for survey edit and close, including current/desired outcomes and Sprint 3 follow-up | PR #78 review evidence |
+| v0.14 | 2026-12-13 | Replaced the follow-up issue placeholder with `Issue #<N>` for the concurrent-delete race limitation | PR #78 review follow-up |
