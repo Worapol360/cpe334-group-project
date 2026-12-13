@@ -1,6 +1,6 @@
 # Requirements Traceability
 
-Version v0.9 – 2026-12-13 (TC-INT-19 publish/edit race regression; prior v0.8 – 2026-12-13). Chain: **Requirement → Feature/Responsibility → Sprint → AC → Planned test → Result**. The "Actual test / result" columns for Sprint 1 are filled in `sprints/sprint-1/tests.md` §6 after execution; Sprint 2 results will be filled in `sprints/sprint-2/tests.md` §6 after execution.
+Version v1.0 – 2026-12-13 (Sprint 3 F-12..F-15 contracts and CHG-12; prior v0.9 – 2026-12-13). Chain: **Requirement → Feature/Responsibility → Sprint → AC → Planned test → Result**. Sprint 3 tests remain planned and have not been run.
 
 ## 1. Functional requirements
 
@@ -21,11 +21,12 @@ Version v0.9 – 2026-12-13 (TC-INT-19 publish/edit race regression; prior v0.8 
 | FR-13 Close survey | F-08 | 2 | AC-F08-01..09 | TC-F08-01..13, TC-INT-08/09/14/15/16/17/18, TC-E2E-06/08 | Planned (not run) |
 | FR-14 More question types | F-07 | 2 | AC-F07-01..12 | TC-F07-01..17, TC-INT-08/14/15/17, TC-E2E-07/09 | Planned (not run) |
 | FR-15 Eligibility | F-09 | 2 | AC-F09-01..09 | TC-F09-01..16, TC-INT-08/09/14/15/17/18, TC-E2E-06/08/11 | Planned (not run) |
-| FR-16 Raw-data viewer | F-10 | 2 | AC-F10-01..10 | TC-F10-01..17, TC-INT-08/09/14/15/17/18, TC-E2E-07/10 | Planned (not run) |
+| FR-16 Raw-data viewer | F-10 (identified), F-12 (anonymous answer-only projection) | 2 / 3 | AC-F10-01..10, AC-F12-09 | TC-F10-01..17, TC-F12-09/10, TC-INT-08/09/14/15/17/18, TC-E2E-07/10 | Planned (not run) |
 | FR-17 Response history | F-11 | 2 | AC-F11-01..09 | TC-F11-01..11, TC-INT-08/09/14/15/17/18, TC-E2E-07/09 | Planned (not run) |
-| FR-18 Anonymous mode | F-12 | 3 | planned | – | Planned (Sprint 3) |
-| FR-19 CSV export | F-13 | 3 | planned | – | Planned (Sprint 3) |
-| FR-20 Advanced analysis | F-14 | 3 | planned | – | Planned (Sprint 3) |
+| FR-18 Anonymous mode | F-12 | 3 | AC-F12-01..11 | TC-F12-01..12 | Planned (not run) |
+| FR-19 CSV export | F-13 | 3 | AC-F13-01..12 | TC-F13-01..12 | Planned (not run) |
+| FR-20 Advanced analysis | F-14 | 3 | AC-F14-01..13 | TC-F14-01..13 | Planned (not run) |
+| FR-21 Bounded hardening | F-15 | 3 | AC-F15-01..13 | TC-F15-01..14 | Planned (not run) |
 
 ## 2. Business rules
 
@@ -37,12 +38,16 @@ Version v0.9 – 2026-12-13 (TC-INT-19 publish/edit race regression; prior v0.8 
 | BR-04 Structure modifiable only in draft | F-03 (guard), F-06 (endpoint) | 1 / 2 | AC-F03-07, AC-F06-01, 02, 03 | TC-F03-09, TC-F06-01, 02, 03, 11, TC-INT-14/15/16/19 | S1 executed; S2 planned (not run) |
 | BR-05 Valid survey definition | F-02, F-03 (S1); F-06 (re-check), F-07 (new types, CHG-04) | 1 / 2 | AC-F02-02..05, AC-F03-08, AC-F07-01, 02, 07, 08, AC-F06-08 | TC-F02-03..07, TC-F03-10, TC-F07-01, 02, 07, 08, TC-F06-02, 08 | S1 executed; S2 planned (not run) |
 | BR-06 Valid response | F-04 (S1); F-07 (new answer shapes, CHG-04) | 1 / 2 | AC-F04-06, 07, 08, AC-F07-03..06, 08 | TC-F04-06..10, TC-F07-03..06, 08, 13 | S1 executed; S2 planned (not run) |
-| BR-07 Data visibility | F-04, F-05 (S1); F-10 (raw viewer, revised CHG-04), F-11 (respondent part) | 1 / 2 | AC-F04-10, AC-F05-05, 06, AC-F10-01..05, AC-F11-01..04, 08 | TC-F04-12, 13, TC-F05-06, 07, TC-F10-01..05, 13, TC-F11-01, 04, 08, 11, TC-INT-14/15/18, TC-E2E-10/11 | S1 executed; S2 planned (not run) |
+| BR-07 Data visibility | F-04, F-05 (S1); F-10 identified viewer; F-12 anonymous viewer/history; F-13 export; F-14 aggregates | 1 / 2 / 3 | AC-F04-10, AC-F05-05/06, AC-F10-01..05, AC-F11-01..04/08, AC-F12-09/10, AC-F13-01/02/06, AC-F14-01/08/09/11 | TC-F04-12/13, TC-F05-06/07, TC-F10-01..05/13, TC-F11-01/04/08/11, TC-F12-09/10, TC-F13-01/02/06, TC-F14-01/08/09/11, TC-INT-14/15/18, TC-E2E-10/11 | S1 executed; Sprint 2–3 planned (not run) |
 | BR-08 Role/ownership from session only | F-01..F-05 (S1); F-06..F-11 (S2 enforcement) | 1 / 2 | AC-F02-08, AC-F04-09, 11, AC-F06-05, AC-F09-08, AC-F11-06, 08 | TC-F02-11, TC-F04-11, 14, TC-F06-05, TC-F09-08, TC-F11-06, 08, TC-INT-14/17/18 | S1 executed; S2 planned (not run) |
 | BR-09 Identified mode | F-02, F-04 (S1); F-07 (D-09), F-10 (mode guard, S2) | 1 / 2 | AC-F02-01, AC-F04-01, AC-F07-11, AC-F10-08 | TC-F02-01, TC-F04-01, TC-F07-11, TC-F10-08, 13 | S1 executed; S2 planned (not run) |
 | BR-10 Eligibility (S1 assumption; replaced by F-09 in CHG-04) | F-04 (S1), F-09 (S2) | 1 / 2 | AC-F04-01, AC-F09-01..08 | TC-F04-01, TC-E2E-01, TC-F09-01..08, 10, 11, TC-INT-14/15/17, TC-E2E-08/11 | S1 executed; S2 planned (not run) |
 | BR-11 Close rules | F-08 | 2 | AC-F08-01..09 | TC-F08-01..13, TC-INT-08/14/15/16/17/18, TC-E2E-06/08 | Planned (not run) |
-| BR-12 Anonymous separation | F-12 | 3 | planned | – | Planned (Sprint 3) |
+| BR-12 Anonymous separation | F-12 | 3 | AC-F12-04..11 | TC-F12-04..12 | Planned (not run) |
+| BR-13 Analysis filter/time rules | F-14 | 3 | AC-F14-02..05 | TC-F14-02..05 | Planned (not run) |
+| BR-14 Anonymous analysis threshold | F-14 | 3 | AC-F14-08..10 | TC-F14-08..10 | Planned (not run) |
+| BR-15 Origin/Referer validation | F-15 | 3 | AC-F15-04/05/13 | TC-F15-04/05/13/14 | Planned (not run) |
+| BR-16 Conditional mutation re-read/status | F-15 | 3 | AC-F15-06..11 | TC-F15-06..11 | Planned (not run) |
 
 ## 3. Non-functional requirements
 
@@ -50,16 +55,20 @@ Version v0.9 – 2026-12-13 (TC-INT-19 publish/edit race regression; prior v0.8 
 |---|---|---|---|---|
 | NFR-01 Unauthenticated rejected | F-01 + every feature; TEST-01 | 1 | AC-F01-04 | TC-F01-07, TC-INT-01/14/17 |
 | NFR-02 Password hashing | F-01 | 1 | AC-F01-06 | TC-F01-09, 14 |
-| NFR-03 Backend authorization | F-01..F-05; TEST-01 | 1 | AC-F01-07, AC-F02-06, 07, AC-F03-04, 05, AC-F04-10, AC-F05-05 | TC-F01-10, TC-F02-09, 10, TC-F03-05, 06, TC-F04-12, 13, TC-F05-06, TC-INT-01/14 |
+| NFR-03 Backend authorization | F-01..F-05; F-12..F-15; TEST-01 | 1 / 3 | AC-F01-07, AC-F02-06/07, AC-F03-04/05, AC-F04-10, AC-F05-05, AC-F12-06, AC-F13-07, AC-F14-06/07, AC-F15-12 | TC-F01-10, TC-F02-09/10, TC-F03-05/06, TC-F04-12/13, TC-F05-06, TC-F12-06, TC-F13-07, TC-F14-06/07, TC-F15-12, TC-INT-01/14 |
 | NFR-04 Concurrency uniqueness | F-04 | 1 / 2 | AC-F04-04; AC-F06-11; AC-F08-02/05 | TC-F04-04, TC-INT-05/16 |
 | NFR-05 Atomic persistence | F-02, F-04 | 1 | AC-F02-10, AC-F04-12 | TC-F02-12, TC-F04-15 |
 | NFR-06 Session lifecycle | F-01; TEST-01 | 1 → Lab 7 | AC-F01-03, 05, 12..19 | TC-F01-06, 08, TC-INT-04/17, TC-F01-16..23 |
-| NFR-07 Safe errors | F-01 (error handler); TEST-01 | 1 / 2 | AC-F01-09; AC-F06-09 | TC-F01-05, TC-INT-06/18 |
+| NFR-07 Safe errors | F-01 error handler; F-12..F-15 | 1 / 2 / 3 | AC-F01-09, AC-F06-09, AC-F12-06/07, AC-F13-07/12, AC-F14-05/06, AC-F15-01/04/13 | TC-F01-05, TC-F12-06/07, TC-F13-07/12, TC-F14-05/06, TC-F15-01/04/13, TC-INT-06/18 |
 | NFR-08 Reproducible setup | SYS-01, SYS-02 (F-01); TEST-01 | 1 | AC-F01-10 | TC-F01-11, TC-INT-03, TC-MAN-01 |
-| NFR-09 UI states | F-02..F-05; TEST-01 | 1 / 2 | AC-F02-09, AC-F03-09, AC-F04-13, AC-F05-08, 10, 12; AC-F06-10, AC-F07-12, AC-F08-09, AC-F09-09, AC-F10-10, AC-F11-09 | TC-F02-13, 14, TC-F03-11, TC-F04-16, TC-F05-09, 16, 17, 21, 22, TC-MAN-02/03, TC-E2E-08..12 |
+| NFR-09 UI states | F-02..F-05; F-12..F-15; TEST-01 | 1 / 2 / 3 | AC-F02-09, AC-F03-09, AC-F04-13, AC-F05-08/10/12, AC-F06-10, AC-F07-12, AC-F08-09, AC-F09-09, AC-F10-10, AC-F11-09, AC-F12-02/08/09, AC-F13-03/07, AC-F14-12, AC-F15-02/05/14 | TC-F02-13/14, TC-F03-11, TC-F04-16, TC-F05-09/16/17/21/22, TC-F12-02/08/09, TC-F13-03/07, TC-F14-12, TC-F15-02/05/14, TC-MAN-02/03, TC-E2E-08..12 |
 | NFR-10 Deployability | F-01 (health, env config); SYS-03 | 1 design → Lab 5 verify | AC-F01-11 | TC-F01-15; Lab 5 checks C-01..C-06 |
-| NFR-11 Summary performance | F-14 | 3 | planned | – |
-| NFR-12 Anonymous privacy | F-12 | 3 | planned | – |
+| NFR-11 Summary performance | F-14 | 3 | AC-F14-13 | TC-F14-13 (500 responses × 10 questions; p95 < 2 s local) |
+| NFR-12 Anonymous privacy | F-12, F-13, F-14 | 3 | AC-F12-04/09/10, AC-F13-02, AC-F14-08/10/11 | TC-F12-04/09/10, TC-F13-02, TC-F14-08/10/11 |
+| NFR-13 Login rate limit | F-15 | 3 | AC-F15-01..03/13 | TC-F15-01..03/13 |
+| NFR-14 Origin/Referer guard | F-15 | 3 | AC-F15-04/05/13 | TC-F15-04/05/13/14 |
+| NFR-15 Mutation race outcomes | F-15 | 3 | AC-F15-06..11 | TC-F15-06..11 |
+| NFR-16 Sprint 3 permission matrix | F-15 | 3 | AC-F15-12/13 | TC-F15-12/13 |
 
 ### Issue #78 system-test mappings
 
@@ -89,7 +98,7 @@ Every new system-level test is **Planned (not run)** and maps to an existing acc
 | Every FR/BR/NFR has a feature/responsibility and sprint | Yes (§1–3) |
 | Every Sprint 1 requirement has ≥ 1 AC and ≥ 1 planned test | Yes |
 | Every Issue #78 system test maps to valid ACs | Yes: 11/11 TCs; AC-F02-09 is Sprint 1, all others are Sprint 2. Contract confirmations above remain open. |
-| Requirements without elaborated AC/tests | FR-18..20, BR-12, NFR-11, NFR-12 – planned for Sprint 3; FR-12..17 and BR-04..BR-11 elaborated in the Sprint 2 contracts (`sprints/sprint-2/`, 59 AC / 106 planned tests, all "Planned (not run)") |
+| Requirements without elaborated AC/tests | None for the Sprint 1–3 contracted requirements; Sprint 3 coverage is in `sprints/sprint-3/tests.md` (49 AC / 51 planned feature tests, all "Planned (not run)") |
 | Requirements without owner feature | None |
 
 ## 5. Approved changes log
@@ -108,5 +117,6 @@ Every new system-level test is **Planned (not run)** and maps to an existing acc
 | CHG-09 | 2026-12-13 | Followed up Issue #78 system-test contract: synchronized CHG-06 SDS references while leaving its approval pending; specified the Lab 7 integration fixture, TC-E2E-12 file/title, and publish/edit/delete race outcomes | Team (issue #78) | `docs/system-sds.md` (§6.1, §7), `docs/sprints/sprint-2/tests.md`, this file |
 | CHG-10 | 2026-12-13 | Added planned TC-INT-20 for the publish/delete race, preserving F-03 publish status semantics and checking the F-06 other-owner 404 rule | Team (issue #78) | `docs/sprints/sprint-2/tests.md`, this file |
 | CHG-11 | 2026-12-13 | Corrected TC-F06-11: a deleted survey is not found, so publish returns 404 when delete wins; the publish winner still returns 200 and causes delete to return 409. Found by TC-INT-16 in Issue #78 | Team (issue #78) | `docs/sprints/sprint-2/tests.md` (TC-F06-11, TC-INT-16), this file |
+| CHG-12 | 2026-12-13 | Sprint 3 anonymous contract widens `surveys.mode` from identified-only to identified/anonymous, preserving identified records; adds separate anonymous answer tables and participation separation; supersedes F-10's non-identified-mode rejection with answer-only anonymous rows and extends F-05/F-11 projections | Draft contract for review (issue #87) | `docs/sprints/sprint-3/feature-specs.md` (D-26, D-29..D-36), `docs/sprints/sprint-3/api-spec.md`, `docs/srs.md` (FR-16, BR-07), `docs/system-sds.md` (§4, §6.1, §7, §8, §9) |
 
 *(Add a row for each later change; never delete rows.)*

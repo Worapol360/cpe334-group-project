@@ -6,8 +6,8 @@
 | Theme | 10 – Review, Feedback, and Survey System |
 | Context | Department course and teaching feedback surveys |
 | Team | `<Student A name / ID>`, `<Student B name / ID>` |
-| Version | v0.3 – 2026-12-09 (Sprint 2 contracts F-06..F-11, branch `docs/issue-74-sprint2-contracts`; baseline v0.1 – 2026-11-10) |
-| Related | `features.md`, `traceability.md`, `system-sds.md`, `sprints/plan.md`, `sprints/sprint-1/feature-specs.md, api-spec.md, ui-spec.md, tests.md`, `sprints/sprint-2/feature-specs.md, api-spec.md, ui-spec.md, tests.md` |
+| Version | v0.4 – 2026-12-13 (Sprint 3 contracts F-12..F-15, issue #87; prior v0.3 – 2026-12-09) |
+| Related | `features.md`, `traceability.md`, `system-sds.md`, `sprints/plan.md`, Sprint 1 and Sprint 2 contracts, `sprints/sprint-3/feature-specs.md, api-spec.md, ui-spec.md, tests.md` |
 
 ---
 
@@ -61,11 +61,12 @@ Free-text and multi-select questions, editing/deleting drafts, closing surveys, 
 | FR-13 | A Survey Owner can close a published survey. | 2 |
 | FR-14 | Additional question types: free-text and multi-select. | 2 |
 | FR-15 | A Survey Owner can restrict who may respond (eligibility list/group). | 2 |
-| FR-16 | A Survey Owner can view raw responses of identified surveys under the raw-data access policy. | 2 |
+| FR-16 | A Survey Owner can view raw responses of identified surveys and answer-only raw rows of anonymous surveys under the raw-data access policy. | 2 / 3 |
 | FR-17 | A Respondent can list their submitted responses. | 2 |
 | FR-18 | A Survey Owner can create a survey in anonymous mode with identity/answer separation. | 3 |
 | FR-19 | A Survey Owner can export results as CSV. | 3 |
 | FR-20 | A Survey Owner can filter and compare results (by question, date range). | 3 |
+| FR-21 | The system applies bounded login rate limiting, state-changing Origin/Referer validation, race-correct mutation outcomes and a complete Sprint 3 permission regression matrix. | 3 |
 
 ## 5. Business rules (BR)
 
@@ -77,12 +78,16 @@ Free-text and multi-select questions, editing/deleting drafts, closing surveys, 
 | BR-04 | The question structure of a survey may be modified only while it is `draft`. | 1 (domain guard) / 2 (edit endpoint) |
 | BR-05 | A survey definition is valid only if: title non-empty (≤ 200 chars); 1–20 questions; question text non-empty (≤ 500 chars); `single_choice` has 2–10 options; `rating` has no options. **Sprint 2 (CHG-04): `free_text` has no options; `multi_select` has 2–10 options and selection bounds `1 ≤ minSelections ≤ maxSelections ≤ optionCount` (defaults 1 and option count).** | 1 / 2 |
 | BR-06 | A response is valid only if: it has exactly one answer for each question of that survey; a `single_choice` answer references an option of that question; a `rating` answer is an integer 1–5. **Sprint 2 (CHG-04): a `free_text` answer is a trimmed, non-empty string ≤ 1000 chars; a `multi_select` answer is a non-empty set of that question's option ids within its selection bounds, with no duplicates.** | 1 / 2 |
-| BR-07 | Data visibility: an owner sees only **aggregates** of their own surveys (no raw answers in Sprint 1); a respondent sees only their own response. **Sprint 2 (CHG-04): the owner may read raw responses of their own `published`/`closed` identified surveys through the F-10 viewer — respondent name, username and submission time plus answers; never password hashes, tokens or session data; the F-05 summary stays aggregate-only (free-text values appear only in F-10 and in the respondent's own detail).** | 1 / 2 |
+| BR-07 | Data visibility: an owner sees only **aggregates** in Sprint 1; respondents see only their own identified response. **Sprint 2 (CHG-04):** the F-10 viewer shows identity and answers for the owner's published/closed identified surveys. **Sprint 3 (CHG-12):** the same viewer may show anonymous answer-only rows, never respondent identity, participation time or answer-to-user links; F-05 remains aggregate-only. Never expose password hashes, tokens or session data. | 1 / 2 / 3 |
 | BR-08 | Only role `owner` may manage surveys and only role `respondent` may submit responses. Ownership is derived from the session, never from client-supplied ids or roles. | 1 |
 | BR-09 | Sprint 1 surveys are in **identified** mode: every response is linked to its respondent. The UI/API must not call such responses "anonymous". | 1 |
 | BR-10 | Sprint 1 assumption (F-04): every logged-in respondent may answer any published survey. **Sprint 2 (CHG-04, replaced by F-09):** eligibility is `all respondents` (default) or an owner-selected list of respondent accounts (max 200 ids), set only while the survey is `draft` (changes after publish rejected); an ineligible respondent does not see the survey in the list and gets 404 on detail and submit. | 1 / 2 |
 | BR-11 | A survey can be closed only by its owner from `published`; closed surveys reject responses. | 2 |
 | BR-12 | Anonymous mode must store answers without any link to respondent identity, while still preventing duplicate participation (documented privacy design). | 3 |
+| BR-13 | Analysis filters apply inclusive UTC calendar-date bounds to identified submission times and combine answer filters with AND across questions and OR within a question; filtered response count is the percentage denominator. | 3 |
+| BR-14 | Anonymous filtered analysis is suppressed below `ANONYMOUS_ANALYSIS_MIN_RESPONSES` (default 5; minimum may not be configured lower); identified analysis has no minimum. Anonymous date filters are invalid because answers have no submitted time. | 3 |
+| BR-15 | State-changing browser requests must have an Origin or Referer origin in `CORS_ALLOWED_ORIGINS`; missing both is allowed only for non-browser clients with no Fetch Metadata headers. | 3 |
+| BR-16 | After a conditional survey mutation affects zero rows, re-read and return 404 if missing, the endpoint's established policy for another Owner, or 409 if the record exists in an invalid state. | 3 |
 
 ## 6. Non-functional requirements (NFR)
 
@@ -100,6 +105,10 @@ Free-text and multi-select questions, editing/deleting drafts, closing surveys, 
 | NFR-10 | The app is deployable as a container: stateless application tier (sessions and data in the database), configuration only via environment, health endpoint `GET /api/health`, build identifies commit via `APP_VERSION`. | Design in Sprint 1; verified in Lab 5 | 1 → Lab 5 |
 | NFR-11 | Summary of a survey with 500 responses × 10 questions returns within 2 s (p95, local environment). | Performance test | 3 |
 | NFR-12 | In anonymous mode no query or API can join an answer to a respondent identity. | Schema review + negative test | 3 |
+| NFR-13 | After five failed logins for one normalized account+IP pair in 15 minutes, further attempts return 429 `RATE_LIMITED` with `Retry-After`; success resets that pair; unknown and known accounts have indistinguishable failure responses. | API rate-window, reset and non-enumeration tests | 3 |
+| NFR-14 | Every state-changing request with a mismatched Origin/Referer returns 403 before business writes; allowed browser origins and non-browser no-Origin clients remain functional. | API origin matrix + existing E2E journeys | 3 |
+| NFR-15 | The six conditional mutation paths return status based on the re-read state after a zero-row race; one regression test covers each endpoint. | API/DB race tests | 3 |
+| NFR-16 | Every Sprint 3 endpoint enforces the documented caller/ownership matrix and denied responses contain no feature data. | Endpoint × caller API/DB matrix | 3 |
 
 ## 7. Assumptions
 
@@ -127,6 +136,7 @@ Free-text and multi-select questions, editing/deleting drafts, closing surveys, 
 | DEC-10 | Eligibility: any logged-in respondent (BR-10). | Advanced eligibility deferred to Sprint 2. | Resolved |
 | DEC-11 | ID scheme: `FR/BR/NFR`, `F-xx`, `AC-Fxx-nn`, test cases `TC-Fxx-nn`, `TC-INT-nn`, `TC-E2E-nn`, `TC-MAN-nn`. GitHub issue `[TEST-01]` names a work item, not a test case. | Avoid ID collision. | Resolved |
 | DEC-12 | Ownership violations return 403 without resource data. | Simple, consistent rule. | Resolved |
+| DEC-13 | F-15 adds 429 `RATE_LIMITED` with `Retry-After` for a reached login failure threshold; other status policies remain unchanged. | Make login throttling explicit without changing ordinary login errors. | Sprint 3 contract |
 
 ## 9. Questions
 
@@ -144,3 +154,4 @@ Free-text and multi-select questions, editing/deleting drafts, closing surveys, 
 | v0.1 | 2026-11-10 | `<A>`, `<B>` | Initial baseline |
 | v0.2 | 2026-11-28 | Worapol360, aranedlek | Revised NFR-06 for CHG-03: replaced fixed TTL with sliding idle timeout (30 min) and absolute max (8 h) |
 | v0.3 | 2026-12-09 | Worapol360, aranedlek | Sprint 2 contracts (CHG-04, issue #74): BR-05/BR-06 extended for `free_text`/`multi_select`; BR-07 revised for the F-10 raw-response viewer; BR-10 replaced by F-09 eligibility control; Q-04 resolved; related docs updated for F-06..F-11 |
+| v0.4 | 2026-12-13 | Worapol360, aranedlek | Sprint 3 contracts (issue #87): CHG-12 widens the survey mode constraint and revises F-10 anonymous visibility; added F-14 filter/anonymity rules, F-15 bounded hardening requirements and FR-21 |

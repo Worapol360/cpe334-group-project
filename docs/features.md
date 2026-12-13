@@ -1,6 +1,6 @@
 # Feature Inventory
 
-Version v0.2 – 2026-12-09 (Sprint 2 contracts for F-06..F-11, issue #74; baseline v0.1 – 2026-11-10). Requirement IDs refer to `srs.md`.
+Version v0.3 – 2026-12-13 (Sprint 3 contracts F-12..F-15, issue #87; prior v0.2 – 2026-12-09). Requirement IDs refer to `srs.md`.
 
 ## 1. Sprint 1 features
 
@@ -32,12 +32,14 @@ Version v0.2 – 2026-12-09 (Sprint 2 contracts for F-06..F-11, issue #74; basel
 | F-09 | Eligibility control | FR-15, BR-10 (replaced) | F-04, F-08 | 2 | Contract defined (not implemented) | AC-F09-01..09 |
 | F-10 | Raw response access policy and viewer | FR-16, BR-07 (revised) | F-04, F-05 | 2 | Contract defined (not implemented) | AC-F10-01..10 |
 | F-11 | Respondent response history | FR-17 | F-04 | 2 | Contract defined (not implemented) | AC-F11-01..09 |
-| F-12 | Anonymous mode with identity/answer separation | FR-18, BR-12, NFR-12 | F-04, F-10 | 3 | Not started | – |
-| F-13 | CSV export | FR-19 | F-10, F-12 | 3 | Not started | – |
-| F-14 | Advanced analysis and filtering | FR-20, NFR-11 | F-05, F-07 | 3 | Not started | – |
-| F-15 | Hardening: usability, regression, error handling | NFR-07, NFR-09, NFR-11 | all | 3 | Not started | – |
+| F-12 | Anonymous mode with identity/answer separation | FR-18, BR-01, BR-02, BR-04..BR-08, BR-12, NFR-03, NFR-05, NFR-07, NFR-09, NFR-12 | F-04, F-10 | 3 | Contract defined (not implemented) | AC-F12-01..11 |
+| F-13 | CSV export | FR-19, BR-07, BR-08, NFR-03, NFR-07, NFR-09 | F-10, F-12 | 3 | Contract defined (not implemented) | AC-F13-01..12 |
+| F-14 | Advanced analysis and filtering | FR-20, BR-07, BR-08, BR-13, BR-14, NFR-03, NFR-07, NFR-09, NFR-11, NFR-12 | F-05, F-07, F-12 | 3 | Contract defined (not implemented) | AC-F14-01..13 |
+| F-15 | Hardening: login limiting, Origin validation, race outcomes and regression | FR-21, BR-15, BR-16, NFR-03, NFR-07, NFR-09, NFR-13..NFR-16 | F-01, F-03, F-06, F-08, F-09, F-12..F-14 | 3 | Contract defined (not implemented) | AC-F15-01..13 |
 
 Sprint 2 contracts live in `sprints/sprint-2/feature-specs.md`, `api-spec.md`, `ui-spec.md`, `tests.md` (59 AC, 76 planned tests; decisions D-01..D-25 in `feature-specs.md`). Sprint 2 work is tracked by issues: #74 contracts (`docs/issue-74-sprint2-contracts`), #75 F-06/F-07 (`feat/issue-75-f06-f07`), #76 F-08/F-09 (`feat/issue-76-f08-f09`), #77 F-10/F-11 (`feat/issue-77-f10-f11`), #78 system tests (`test/issue-78-sprint2-system`), #79 release (`chore/issue-79-sprint2-release`) — see `sprints/plan.md` §3.
+
+Sprint 3 contracts and system-document updates are recorded under `sprints/sprint-3/` (49 AC, 51 planned feature tests; decisions D-26..D-48); implementation and test execution remain pending.
 
 ## 4. Feature sizing rationale (Sprint 1)
 
