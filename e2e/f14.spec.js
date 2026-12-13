@@ -153,7 +153,7 @@ test.beforeAll(async () => {
     questions: analysisQuestions(),
   });
   for (let index = 0; index < 4; index += 1) {
-    await createAnonymousResponse(anonymousSurvey, { optionIndex: index % 2, rating: 3 + index });
+    await createAnonymousResponse(anonymousSurvey, { optionIndex: index % 2, rating: 2 + index });
   }
 });
 
