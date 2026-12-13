@@ -468,7 +468,7 @@ describe('F-07 Additional Question Types API Tests', () => {
     }
   });
 
-  it('TC-F07-11: create body with mode "anonymous" and status "published" carrying a new-type question -> ignored, stored as identified draft', async () => {
+  it('TC-F07-11: create honors anonymous mode and ignores status (updated by F-12, see CHG-13)', async () => {
     const cookie = await loginUser(OWNER1);
     const owner = await prisma.user.findUnique({ where: { email: OWNER1 } });
 
@@ -478,12 +478,12 @@ describe('F-07 Additional Question Types API Tests', () => {
       .send({ ...FREE_TEXT_BODY, mode: 'anonymous', status: 'published', ownerId: owner.id });
 
     expect(res.status).toBe(201);
-    expect(res.body.survey.mode).toBe('identified');
+    expect(res.body.survey.mode).toBe('anonymous');
     expect(res.body.survey.status).toBe('draft');
     expect(res.body.survey.ownerId).toBe(owner.id);
 
     const dbSurvey = await prisma.survey.findUnique({ where: { id: res.body.survey.id } });
-    expect(dbSurvey.mode).toBe('identified');
+    expect(dbSurvey.mode).toBe('anonymous');
     expect(dbSurvey.status).toBe('draft');
     expect(dbSurvey.publishedAt).toBeNull();
     expect(dbSurvey.ownerId).toBe(owner.id);

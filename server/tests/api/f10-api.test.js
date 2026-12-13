@@ -399,7 +399,7 @@ describe('F-10 Raw-response Access API Tests', () => {
     expect(answer.text).toBe(exactText);
   });
 
-  it('TC-F10-08: non-identified survey mode is denied with 409 without response data', async () => {
+  it('TC-F10-08: anonymous mode returns an answer-only viewer (updated by F-12, see CHG-13)', async () => {
     const survey = await createSurvey();
     const ownerCookie = await loginUser(OWNER1);
     const findUnique = prisma.survey.findUnique.bind(prisma.survey);
@@ -410,9 +410,9 @@ describe('F-10 Raw-response Access API Tests', () => {
 
     const res = await getRawResponses(survey.id, ownerCookie);
 
-    expect(res.status).toBe(409);
-    expect(res.body.error?.code).toBe('INVALID_STATE_TRANSITION');
-    expectNoResponseData(res.body);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ responses: [], page: 1, limit: 20, total: 0 });
+    expectNoPrivateFields(res.body);
   });
 
   it('TC-F10-09: published survey with no responses returns the empty page and zero total', async () => {
@@ -425,7 +425,7 @@ describe('F-10 Raw-response Access API Tests', () => {
     expect(res.body).toEqual({ responses: [], page: 1, limit: 20, total: 0 });
   });
 
-  it('TC-F10-13: non-numeric and other-owner IDs return 404 without data; non-identified mode returns 409', async () => {
+  it('TC-F10-13: non-numeric and other-owner IDs return 404; anonymous mode returns answer-only data (updated by F-12, see CHG-13)', async () => {
     const ownSurvey = await createSurvey();
     const otherSurvey = await createSurvey({ ownerEmail: OWNER2, title: 'F-10 other owner' });
     await createResponseRows(otherSurvey.id, 1, 'f10-other-');
@@ -445,9 +445,10 @@ describe('F-10 Raw-response Access API Tests', () => {
       const found = await findUnique(args);
       return args.where?.id === ownSurvey.id && found ? { ...found, mode: 'anonymous' } : found;
     });
-    const unsupportedMode = await getRawResponses(ownSurvey.id, ownerCookie);
-    expect(unsupportedMode.status).toBe(409);
-    expectNoResponseData(unsupportedMode.body);
+    const anonymousMode = await getRawResponses(ownSurvey.id, ownerCookie);
+    expect(anonymousMode.status).toBe(200);
+    expect(anonymousMode.body).toEqual({ responses: [], page: 1, limit: 20, total: 0 });
+    expectNoPrivateFields(anonymousMode.body);
   });
 
   it('TC-F10-14: authenticated owner gets 404 for a nonexistent numeric survey ID', async () => {
