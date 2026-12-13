@@ -3,7 +3,7 @@
 | Item | Value |
 |---|---|
 | Sprint | 3 (F-12 … F-15) |
-| Version | v0.2 |
+| Version | v0.3 |
 | Date | 2026-12-13 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
@@ -198,12 +198,27 @@ No tests were run for this documentation-only task. Do not use production creden
 | Planned TC-F14-01..13 | Not run (contract draft) | |
 | Planned TC-F15-01..14 | Not run (contract draft) | |
 
+## 12. Superseded test expectations (CHG-13, 2026-12-13)
+
+F-12 widens `mode` from identified-only to identified/anonymous. The following legacy expectations are superseded; the Sprint 1/2 test history remains unchanged:
+
+| Test | Old expectation | F-12 expectation | What stays unchanged |
+|---|---|---|---|
+| TC-F02-11 | Create with client-sent anonymous mode stores `identified` | Create honors and stores `anonymous` | Owner and role still come from the session; client-sent status is ignored and the created survey is draft. |
+| TC-F07-11 | Create with anonymous mode stores `identified` | Create honors and stores `anonymous` | Client-sent status is ignored and the created survey is draft; owner comes from the session. |
+| TC-F10-08 | Anonymous-mode raw viewer returns 409 | Published anonymous raw viewer returns 200 answer-only rows | No identity, participation time, submitted time, or response ID is exposed; draft remains 409. |
+| TC-F10-13 | Simulated anonymous mode returns 409 | Simulated anonymous mode returns answer-only viewer output | Non-numeric and other-owner 404 assertions and no-identity guarantee remain. |
+| TC-F10-11 | Owner cannot view anonymous mode | Owner may view anonymous mode when published/closed | Draft, unsupported modes, other owners, and wrong roles remain denied. |
+
+These updates implement D-26/D-27 and D-34: anonymous mode is now a supported mode, and F-10 exposes anonymous answer data only, separated from identity.
+
 ## Revision history
 
 | Version | Date | Change | Reason |
 |---|---|---|---|
 | v0.1 | 2026-12-13 | Initial Sprint 3 STS for F-12/F-13; 23 AC / 24 planned tests | Issue #87 |
 | v0.2 | 2026-12-13 | Added F-14/F-15 STS and full Sprint 3 consistency table; 49 AC / 51 planned tests | Issue #87 |
+| v0.3 | 2026-12-13 | Recorded CHG-13 superseding the create-mode and anonymous-viewer expectations in five Sprint 1/2 tests | Issue #88 |
 
 ## Consistency check
 
