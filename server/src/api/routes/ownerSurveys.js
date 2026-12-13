@@ -19,10 +19,24 @@ import {
   findRawResponsesPage,
 } from '../../persistence/responses.js';
 import { loadSummaryCounts } from '../../persistence/summaries.js';
+import {
+  findFilteredAnonymousResponseIds,
+  findFilteredIdentifiedResponseIds,
+  loadAnonymousSummaryCounts,
+  loadIdentifiedSummaryCounts,
+} from '../../persistence/analysis.js';
 import { buildSurveyCsv, exportFilename } from '../../domain/csv.js';
 import { validateSurveyInput, validateSurveyMode } from '../../domain/survey.js';
 import { canViewRawResponses, publishSurvey } from '../../domain/publication.js';
 import { aggregate } from '../../domain/summary.js';
+import {
+  resolveAnonymousAnalysisMin,
+  shouldSuppressAnalysis,
+  SUPPRESSED_MESSAGE,
+  validateAnalysisDates,
+  validateAnswerFilters,
+} from '../../domain/analysis.js';
+import { config } from '../../config.js';
 import {
   findSurveyEligibility,
   listRespondents,
@@ -291,6 +305,109 @@ ownerSurveysRouter.get(
     res.status(200).json({
       summary: { ...summary, generatedAt: new Date().toISOString() },
     });
+  }),
+);
+
+ownerSurveysRouter.get(
+  '/:id/analysis',
+  asyncHandler(async (req, res) => {
+    // F-14 freshness contract: filtered aggregates are never cached.
+    res.set('Cache-Control', 'no-store');
+
+    if (!/^\d+$/.test(req.params.id)) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    const survey = await findSurveyById(prisma, parseInt(req.params.id, 10));
+    if (!survey || survey.ownerId !== req.user.id) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+    if (!['published', 'closed'].includes(survey.status)) {
+      res
+        .status(409)
+        .json(errorBody('INVALID_STATE_TRANSITION', 'Analysis is available after publishing'));
+      return;
+    }
+
+    const rawFrom = req.query.from;
+    const rawTo = req.query.to;
+    const rawAnswerFilters = req.query.answerFilters;
+
+    // Anonymous responses have no submitted timestamp and are intentionally
+    // not joinable to participation time, so date filters are unavailable.
+    if (survey.mode === 'anonymous') {
+      const fields = [];
+      if (rawFrom !== undefined) {
+        fields.push({ field: 'from', message: 'Date filters are unavailable for anonymous surveys' });
+      }
+      if (rawTo !== undefined) {
+        fields.push({ field: 'to', message: 'Date filters are unavailable for anonymous surveys' });
+      }
+      if (fields.length > 0) {
+        res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', fields));
+        return;
+      }
+    }
+
+    const dateResult = validateAnalysisDates(rawFrom, rawTo);
+    if (!dateResult.valid) {
+      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', dateResult.fields));
+      return;
+    }
+
+    const filterResult = validateAnswerFilters(rawAnswerFilters, survey);
+    if (!filterResult.valid) {
+      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', filterResult.fields));
+      return;
+    }
+
+    // Response selection and aggregate reads share one Repeatable Read snapshot.
+    const snapshot = await prisma.$transaction(
+      async (tx) => {
+        if (survey.mode === 'anonymous') {
+          const responseIds = await findFilteredAnonymousResponseIds(tx, survey, {
+            answerFilters: filterResult.answerFilters,
+          });
+          const minResponses = resolveAnonymousAnalysisMin(config.anonymousAnalysisMinResponses);
+          if (
+            shouldSuppressAnalysis({
+              mode: 'anonymous',
+              responseCount: responseIds.length,
+              minResponses,
+            })
+          ) {
+            return { suppressed: true };
+          }
+          return { counts: await loadAnonymousSummaryCounts(tx, responseIds) };
+        }
+
+        const responseIds = await findFilteredIdentifiedResponseIds(tx, survey, {
+          range: dateResult.range,
+          answerFilters: filterResult.answerFilters,
+        });
+        return { counts: await loadIdentifiedSummaryCounts(tx, responseIds) };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+
+    if (snapshot.suppressed) {
+      res.status(200).json({ suppressed: true, message: SUPPRESSED_MESSAGE });
+      return;
+    }
+    const counts = snapshot.counts;
+
+    const summary = aggregate(survey, counts);
+    const body = { summary: { ...summary, generatedAt: new Date().toISOString() } };
+    if (rawFrom !== undefined || rawTo !== undefined || rawAnswerFilters !== undefined) {
+      body.filters = {
+        from: dateResult.from,
+        to: dateResult.to,
+        answerFilters: filterResult.answerFilters,
+      };
+    }
+    res.status(200).json(body);
   }),
 );
 

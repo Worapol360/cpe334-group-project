@@ -38,6 +38,7 @@ export const config = {
   sessionIdleMinutes: readInt('SESSION_IDLE_MINUTES', 30),
   sessionAbsoluteMinutes: readInt('SESSION_ABSOLUTE_MINUTES', 480),
   sessionTtlMinutes: readInt('SESSION_TTL_MINUTES', 60), // deprecated (CHG-03)
+  anonymousAnalysisMinResponses: readInt('ANONYMOUS_ANALYSIS_MIN_RESPONSES', 5),
   cookieSecure: readBool('COOKIE_SECURE', false),
   databaseUrl: process.env.DATABASE_URL,
   databaseUrlTest: process.env.DATABASE_URL_TEST,
