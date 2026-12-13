@@ -79,6 +79,7 @@ responsesRouter.get(
           ratingValue: a.ratingValue,
           text: a.textValue ?? null,
           optionIds: a.answerOptions.map((row) => row.optionId),
+          optionLabels: a.answerOptions.map((row) => row.option.label),
         })),
       },
     });

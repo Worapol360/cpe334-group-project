@@ -118,6 +118,19 @@ export default function ResponseDetail() {
                         Rating: <strong style={{ color: '#2563eb' }}>{ans.ratingValue} / 5</strong>
                       </p>
                     )}
+                    {ans.type === 'free_text' && (
+                      <p style={{ margin: 0, color: '#1f2937' }}>
+                        Answer: <strong style={{ color: '#2563eb' }}>{ans.text}</strong>
+                      </p>
+                    )}
+                    {ans.type === 'multi_select' && (
+                      <p style={{ margin: 0, color: '#1f2937' }}>
+                        Selected:{' '}
+                        <strong style={{ color: '#2563eb' }}>
+                          {(ans.optionLabels || []).join(', ')}
+                        </strong>
+                      </p>
+                    )}
                   </div>
                 ))}
             </div>
