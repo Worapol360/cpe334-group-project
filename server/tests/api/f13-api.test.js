@@ -571,7 +571,7 @@ describe('F-13 CSV export API tests', () => {
 
     const denied = [
       [await exportRequest(survey.id, owner2Cookie), 404, 'NOT_FOUND'],
-      [await exportRequest(survey.id, 999999999), 404, 'NOT_FOUND'],
+      [await exportRequest(999999999, ownerCookie), 404, 'NOT_FOUND'],
       [await exportRequest(survey.id, respondentCookie), 403, 'FORBIDDEN'],
       [await exportRequest(survey.id, null), 401, 'UNAUTHENTICATED'],
     ];
