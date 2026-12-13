@@ -3,9 +3,9 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.14 |
+| Version | v0.15 |
 | Date | 2026-12-13 |
-| Status | **Draft** |
+| Status | **Executed — Sprint 2 Release Candidate (`v0.2.0-sprint2`)** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `feature-specs.md`, `api-spec.md`, `ui-spec.md` (this folder); `../sprint-1/tests.md` (Sprint 1 STS + Product DoD; TC-F03-04 expectation updated per F-08) |
 
@@ -386,7 +386,7 @@ Risk: **low** — the conditional write makes no change; this is only an incorre
 
 The related `DELETE /api/owner/surveys/{id}` and `PUT /api/owner/surveys/{id}/eligibility` paths re-check for a missing survey and return 404. `POST /api/owner/surveys/{id}/duplicate` returns 404 when its transactional source lookup finds the survey missing; a delete after that read is outside this status-only follow-up.
 
-Disposition: tracked in Issue #<N>, target: Sprint 3 hardening (F-15) before 2026-12-13
+Disposition: tracked in Issue #91 (`[S3] F-15 Hardening + system regression`), target: Sprint 3 hardening (F-15)
 
 ## 9. Revision history
 
@@ -406,3 +406,13 @@ Disposition: tracked in Issue #<N>, target: Sprint 3 hardening (F-15) before 202
 | v0.12 | 2026-12-13 | Corrected TC-F06-11 publish/delete race outcomes: a delete winner means the publish loser returns 404, not 409 | CHG-11, found by TC-INT-16 in Issue #78 |
 | v0.13 | 2026-12-13 | Registered the concurrent-delete status mismatch for survey edit and close, including current/desired outcomes and Sprint 3 follow-up | PR #78 review evidence |
 | v0.14 | 2026-12-13 | Replaced the follow-up issue placeholder with `Issue #<N>` for the concurrent-delete race limitation | PR #78 review follow-up |
+| v0.15 | 2026-12-13 | Recorded Sprint 2 execution summary (266/266 automated tests passing in CI Run `49074172745` on `sprint2-staging` @ `3036777`), linked concurrent-delete follow-up to Issue #91, and cross-referenced `release-evidence.md` | Issue #79 (S2-06 release) |
+
+## 10. Sprint 2 execution summary (`v0.2.0-sprint2`)
+
+- **Verified staging commit:** `3036777` (`sprint2-staging`, PR #86 merged) · **CI Run:** `49074172745` (completed `success`, 2026-12-13T05:57Z)
+- **Unit (`npm run test:unit`):** 13 files — **45 passed / 0 failed / 0 skipped** (`565ms`)
+- **API & Integration (`npm run test:api`):** 27 files — **178 passed / 0 failed / 0 skipped** (`58.95s`)
+- **Browser E2E (`npx playwright test`):** **43 passed / 0 failed / 0 skipped** (`40.2s`)
+- **Total automated suite:** **266 passed / 0 failed / 0 skipped** (migrations `001`..`008` applied cleanly; Docker image built cleanly)
+- **Disclosed open items:** `TC-E2E-12` (`e2e/f02.spec.js`) remains unimplemented as a separate spec (F-02 creation is covered in existing E2E specs and API/unit tests); concurrent-delete 409-vs-404 status mismatch is tracked in Issue #91; CHG-06 remains pending formal teammate confirmation. Full release, deploy, smoke, and continuity records are in `docs/sprints/sprint-2/release-evidence.md`.
