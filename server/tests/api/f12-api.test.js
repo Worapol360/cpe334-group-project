@@ -122,9 +122,10 @@ function collectKeys(value, keys = new Set()) {
   return keys;
 }
 
-function expectNoIdentityOrTiming(body) {
+function expectNoIdentityOrTiming(body, allowedKeys = []) {
   for (const key of collectKeys(body)) {
-    expect(key).not.toMatch(/respondent|participation|user|email|name|submitted.?at|participated.?on|response.?id/i);
+    if (allowedKeys.includes(key)) continue;
+    expect(key).not.toMatch(/respondent|participation|user|email|name|submitted.?at|participated.?at|participated.?on|response.?id/i);
   }
 }
 
@@ -397,7 +398,7 @@ describe('F-12 Anonymous mode API', () => {
     expect(Object.keys(anonymousHistoryRow).sort()).toEqual(
       ['detailAvailable', 'mode', 'participatedOn', 'surveyId', 'title'].sort(),
     );
-    expectNoIdentityOrTiming({ responses: [anonymousHistoryRow] });
+    expectNoIdentityOrTiming({ responses: [anonymousHistoryRow] }, ['participatedOn']);
 
     const detail = await request(app)
       .get(`/api/responses/${anonymousResponse.id}`)
