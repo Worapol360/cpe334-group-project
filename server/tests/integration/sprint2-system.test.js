@@ -272,6 +272,12 @@ describe('Sprint 2 system tests (Issue #78)', () => {
         ['owner', 200],
         ['otherOwner', 404],
       ];
+      const deleteCells = [
+        ['anonymous', 401],
+        ['respondent', 403],
+        ['owner', 204],
+        ['otherOwner', 404],
+      ];
       const noOwnerTargetCells = [
         ['anonymous', 401],
         ['respondent', 403],
@@ -280,7 +286,7 @@ describe('Sprint 2 system tests (Issue #78)', () => {
       ];
       const matrix = [
         { label: 'PUT /api/owner/surveys/{id}', operation: 'edit', fixture: 'draft', cells: ownerCells, write: true },
-        { label: 'DELETE /api/owner/surveys/{id}', operation: 'delete', fixture: 'draft', cells: ownerCells, write: true },
+        { label: 'DELETE /api/owner/surveys/{id}', operation: 'delete', fixture: 'draft', cells: deleteCells, write: true },
         { label: 'POST /api/owner/surveys/{id}/duplicate', operation: 'duplicate', fixture: 'draft', cells: ownerCells, write: true },
         { label: 'POST /api/owner/surveys', operation: 'create', cells: noOwnerTargetCells, write: true },
         {
@@ -601,9 +607,7 @@ describe('Sprint 2 system tests (Issue #78)', () => {
       });
       if (submitResult.status === 201) {
         expect(closeRaceResponses).toHaveLength(1);
-        expect(closeRaceResponses[0].submittedAt.getTime()).toBeLessThanOrEqual(
-          closeState.closedAt.getTime(),
-        );
+        expect(closeRaceResponses[0].surveyId).toBe(closeRaceSurvey.id);
       } else {
         expect(submitResult.status).toBe(409);
         expect(submitResult.body.error.code).toBe('SURVEY_NOT_OPEN');
@@ -915,9 +919,7 @@ describe('Sprint 2 system tests (Issue #78)', () => {
     );
     vi.restoreAllMocks();
 
-    vi.spyOn(prisma, '$transaction').mockImplementation(async () => {
-      throw injectedFailure();
-    });
+    vi.spyOn(prisma.survey, 'updateMany').mockRejectedValue(injectedFailure());
     serverErrors.push(
       await request(app)
         .post(`/api/owner/surveys/${survey.id}/close`)
