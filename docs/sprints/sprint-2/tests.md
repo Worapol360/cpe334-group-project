@@ -3,19 +3,19 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.7 |
-| Date | 2026-12-12 |
+| Version | v0.14 |
+| Date | 2026-12-13 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
 | Related | `feature-specs.md`, `api-spec.md`, `ui-spec.md` (this folder); `../sprint-1/tests.md` (Sprint 1 STS + Product DoD; TC-F03-04 expectation updated per F-08) |
 
-Feature-level test specifications (STS) are in §5, system-level tests in §3, the Sprint 2 Definition of Done in §4 and the **Consistency check** in §6. Sprint 1 test coverage remains unchanged except for the TC-F03-04 transition expectation revised by F-08 (CHG-05); every Sprint 2 feature names its protecting Sprint 1 tests. PR #81 registers four Sprint 1 F-01 regression tests (TC-INT-10..13, §3) bound to Sprint 1 ACs.
+Feature-level test specifications (STS) are in §5, system-level tests in §3, the Sprint 2 Definition of Done in §4 and the **Consistency check** in §6. Sprint 1 test coverage remains unchanged except for the TC-F03-04 transition expectation revised by F-08 (CHG-05); every Sprint 2 feature names its protecting Sprint 1 tests. PR #81 registers four Sprint 1 F-01 regression tests (TC-INT-10..13, §3) bound to Sprint 1 ACs. Issue #78 adds TC-INT-14..20 and TC-E2E-08..12; these are planned and have not been run.
 
 ## 1. Conventions
 
 | Item | Rule |
 |---|---|
-| IDs | AC: `AC-Fxx-nn`; tests: `TC-Fxx-nn` (feature), `TC-INT-nn` (API/DB system), `TC-E2E-nn` (browser), `TC-MAN-nn` (manual) — continuing from Sprint 1 (last used: AC-F05-14, TC-F05-22, TC-INT-07, TC-E2E-05, TC-MAN-02) |
+| IDs | AC: `AC-Fxx-nn`; tests: `TC-Fxx-nn` (feature), `TC-INT-nn` (API/DB system), `TC-E2E-nn` (browser), `TC-MAN-nn` (manual) — new Issue #78 IDs continue after TC-INT-13 and TC-E2E-07 |
 | Levels | Unit (domain logic, no DB/HTTP) · API/DB integration (real API + real test DB) · E2E (browser UI→API→DB) · Manual (supplement only) |
 | Test DB | Separate database, reset before each run via `server/tests/harness/db.js` (Sprint 1 harness, unchanged) |
 | Evidence per test | file/name, command, counts (pass/fail/skip), tested commit |
@@ -31,8 +31,8 @@ Feature-level test specifications (STS) are in §5, system-level tests in §3, t
 | F-09 | 9 | 16 |
 | F-10 | 10 | 17 |
 | F-11 | 9 | 11 |
-| System (Sprint 2 extension of TEST-01 + PR #81 Sprint 1 F-01 regression) | – | 9 |
-| **Total** | **59** | **95** |
+| System (Sprint 2 extension of TEST-01 + PR #81 Sprint 1 F-01 regression + Issue #78) | – | 20 |
+| **Total** | **59** | **106** |
 
 ## 3. System-level tests (Sprint 2)
 
@@ -52,6 +52,100 @@ PR #81 regression tests (Sprint 1 F-01; ad-hoc `TC-PR81-01..04` in `server/tests
 | TC-INT-11 | AC-F01-04 (Sprint 1) | API/DB | published survey; no session | `GET /api/surveys/{id}` with `X-Dev-Client: 1` | 401 `UNAUTHENTICATED`; body contains no survey data |
 | TC-INT-12 | AC-F01-02, AC-F01-06 (Sprint 1) | API/DB | user row with a non-bcrypt `passwordHash` | `POST /api/auth/login` with the seed password | 401 `INVALID_CREDENTIALS`; no cookie; zero session rows for the user |
 | TC-INT-13 | AC-F01-04, AC-F01-07 (Sprint 1) | API/DB | published survey; anonymous, then a Respondent session | `GET /api/surveys/{id}` | anonymous → 401 `UNAUTHENTICATED`; respondent → 200 with the survey |
+
+### System tests (Issue #78)
+
+All cases below are **Planned (not run)**. Use the existing API/DB test harness and Playwright setup; do not change any source or test file as part of this test-contract change.
+
+| Test | Level | ACs covered | Preconditions | Steps | Expected result |
+|---|---|---|---|---|---|
+| TC-INT-14 | API/DB | AC-F01-04; AC-F03-05; AC-F04-09; AC-F06-04/05; AC-F07-01/03; AC-F08-04; AC-F09-04/05/08; AC-F10-05; AC-F11-01/04/08 | Reset real test DB; owner1 owns a draft and published survey; owner2 owns a separate draft and published survey; eligible and non-eligible respondents; one respondent response for F-11 detail. Use valid bodies so only authorization/visibility is tested. | Run the data-driven endpoint × caller matrix below. Issue one independent assertion per row. For each denied mutation, snapshot affected survey/question/option/eligibility/response/answer rows before the request and compare after; exclude session-activity bookkeeping. Recursively verify denied bodies have no resource data. | Each row has its stated status and visibility outcome. Denied mutations leave feature/business rows unchanged. CHG-06 remains pending teammate confirmation, so its respondents-list assertions are not approved until confirmed. |
+| TC-INT-15 | API/DB | AC-F06-01; AC-F07-01/02/03/05/09; AC-F08-01/05/06/07; AC-F09-02/04/05/09; AC-F10-01/03; AC-F11-01/05/07 | Clean seeded DB; owner1, eligible respondent1 and non-eligible respondent2; real test DB. CHG-06 create-time eligibility contract confirmed. | Owner creates a survey with all four question types and selected eligibility, edits its draft (F-06), then publishes. Respondent1 lists/opens/submits one valid answer to every type; respondent2 lists, opens by URL and attempts submission. Owner reads F-05 summary and F-10 raw responses; closes the survey. Respondent1 tries a new submission, then opens response history; owner reopens the summary. | Eligible submission succeeds; non-eligible survey is absent from list and detail/submit return 404. Before close, F-05 `responseCount` = F-10 `total` = response-row count. Close persists `closed_at`; later submission returns 409 `SURVEY_NOT_OPEN` and writes no response/answer rows. History retains the accepted response and owner summary still opens with unchanged counts. |
+| TC-INT-16 | API/DB | AC-F04-04; AC-F06-01/02/11; AC-F08-02/05; AC-F03-01/02 | Real test DB; separate draft/published fixtures and fresh respondent sessions; capture starting rows and timestamps. | (1) Race close against one valid submit, repeated enough to cover either ordering. (2) Send two simultaneous submissions by the same respondent to one published survey. (3) On a draft, race publish against edit; on a separate draft, race publish against delete. Assert the final database state against the allowed outcomes, not request timing. | (1) A submit linearized after close returns 409 with no new rows; no accepted response has `submitted_at > closed_at`. A submit committed before close may succeed and remains readable. (2) Exactly one response row; one request succeeds and the other returns 409 `DUPLICATE_RESPONSE`. (3) Publish-vs-edit: final status is `published`; edit is either 200 with final content equal to the full edited content (edit serialized before publish), or 409 with final content equal to the original content (publish first); never accept an edit applied after publication with 200. Publish-vs-delete: exactly one winner—delete returns 200/204 and publish returns 404, or publish returns 200 and delete returns 409; the survey cannot end both deleted and published. |
+| TC-INT-17 | API/DB | AC-F01-05/12/13/14/15/19; AC-F06-05; AC-F09-08; AC-F10-05; AC-F11-04/08 | Valid Owner and Respondent sessions and real test DB; each protected Sprint 2 route family has a valid fixture/request. `server/tests/unit/f01-unit.test.js` exercises `isSessionExpired(session, { now, idleMinutes, absoluteMinutes })` with in-memory `createdAt` / `lastActivityAt` fixtures; it does not update API session rows. | Follow the policy and boundary cases in `docs/lab7/chg-03-change-request.md`. Use existing `loginUser` / `cookieFrom` in `server/tests/integration/system.test.js` to obtain session cookies. There is no shared DB/clock helper for API-level idle/absolute expiry or renewal. This integration test uses a local helper in the new test file that updates the session's timestamps (`created_at`, `last_activity_at`; Prisma fields `createdAt`, `lastActivityAt` from `server/prisma/schema.prisma`) through the test DB; no source change. For each F-06..F-11 route family, test an idle-expired session by backdating `last_activity_at`, an absolute-expired session by backdating `created_at` while keeping `last_activity_at` recent, then a valid near-idle session; verify a successful request renews `last_activity_at` before a subsequent request. | Both expired-session cases on each protected route family return 401 `UNAUTHENTICATED` in the standard error envelope, with no feature data. A near-idle session remains usable after renewal; session policy thresholds and absolute-expiry behavior are exactly those in Lab 7 ACs. Include the respondents-list route once CHG-06 is confirmed. |
+| TC-INT-18 | API/DB | AC-F01-09; AC-F06-09; AC-F09-08; AC-F10-05; AC-F11-04 | Exercise each new F-06..F-11 API route with representative 4xx conditions and safely injected 5xx handler failures where supported; capture JSON response bodies only. | Recursively scan every 4xx/5xx body from the new endpoints for stack traces and SQL statements/fragments; also check standard error-envelope shape and absence of feature data on denied requests. | No response body exposes a stack trace or SQL. Errors use the SDS envelope and safe codes/messages; no stack, query text or resource data is returned. |
+| TC-INT-19 | API/DB | AC-F03-01/02; AC-F06-01/02 | Real test DB; owner session; 20 fresh valid draft surveys with four question types; no concurrent delete or second publish | For each fresh draft, concurrently send a valid full-definition edit and publish request; repeat 20 times and reload each final survey from the DB. | Publish returns 200 every time and final status is `published`. Edit returns 200 only when final title/questions/options match the edited definition, or 409 when final content remains original; no partial definition is persisted. |
+| TC-INT-20 | API/DB | AC-F03-01/02; AC-F06-01/02 | Real test DB; Owner sessions; a valid draft with four question types | Deterministically delete the draft immediately before the real conditional publish update; also check second publish, a deleted/non-existent id, another Owner's F-03 publish, and an F-06 request by another Owner. | Delete winner → publish 404 `NOT_FOUND`, with no survey or questions remaining. Existing published survey → second publish 409. Missing id → 404. Other Owner publish retains F-03's 403; other Owner F-06 duplicate → 404. |
+| TC-E2E-08 | E2E (Playwright) | AC-F06-10; AC-F08-09; AC-F09-09 | Browser, seeded owner and at least two respondents; CHG-06 create-time eligibility contract confirmed. | Owner creates a survey using selected eligibility, publishes it, then closes it through the UI and confirmation flow. | Selected eligibility is saved; published/closed states and badges update; close confirmation and loading/error states work; no respondent outside the selection is granted access. |
+| TC-E2E-09 | E2E (Playwright) | AC-F07-12; AC-F11-01/09 | Published survey with free_text and multi_select questions; eligible Respondent session. | Respondent submits both answer types in the UI, opens response history, and opens the submitted response detail. | Submission succeeds; history contains the response and links to detail; free_text and multi_select answers are displayed correctly in the respondent's own response. |
+| TC-E2E-10 | E2E (Playwright) | AC-F10-03/10 | Owner survey with at least one free_text and one multi_select response; owner session. | Open the raw-response viewer and the F-05 summary for the same quiescent survey. | Viewer response total matches summary `responseCount`; raw answer is visible only in the raw viewer, while summary shows aggregate counts/`answerCount` and no raw text. |
+| TC-E2E-11 | E2E (Playwright) | AC-F09-04/09 | Published selected-eligibility survey; eligible and non-eligible Respondent accounts. | Log in as non-eligible respondent; inspect the survey list and directly open the survey URL. | Survey is absent from the list; direct navigation renders the standard not-found state and exposes no survey details. |
+| TC-E2E-12 | E2E (Playwright) | AC-F02-09 (Sprint 1); TC-F02-13 contract | Test file: `e2e/f02.spec.js` (not present in the current workspace; this task is docs-only). Owner logged in; create form available. | The Playwright test title must contain both `TC-F02-13` and `TC-E2E-12`. Open the survey creation form; submit a valid survey; verify the detail page shows the saved survey and the owner list shows its row. Submit an invalid form and inspect validation. | Valid survey is saved and visible in detail/list; invalid fields show inline errors and no invalid survey is created. This specifies Sprint 1 TC-F02-13 without creating the test file. |
+
+#### TC-INT-14 permission matrix
+
+The route/status expectations below follow system-SDS §7. Use a separate fixture per write row so one assertion cannot affect another. `Owner (own)` means the survey owner; `Owner (other)` is a different owner. A create request has no target survey, so both Owner accounts use the owner-success status.
+
+| Endpoint / fixture | Caller | Expected status / result |
+|---|---|---|
+| `PUT /api/owner/surveys/{id}` (own draft) | Anonymous | 401 |
+| `PUT /api/owner/surveys/{id}` (own draft) | Respondent | 403 |
+| `PUT /api/owner/surveys/{id}` (own draft) | Owner (own) | 200 |
+| `PUT /api/owner/surveys/{id}` (owner1 draft) | Owner (other) | 404 |
+| `DELETE /api/owner/surveys/{id}` (own draft) | Anonymous | 401 |
+| `DELETE /api/owner/surveys/{id}` (own draft) | Respondent | 403 |
+| `DELETE /api/owner/surveys/{id}` (own draft) | Owner (own) | 204 |
+| `DELETE /api/owner/surveys/{id}` (owner1 draft) | Owner (other) | 404 |
+| `POST /api/owner/surveys/{id}/duplicate` (own draft) | Anonymous | 401 |
+| `POST /api/owner/surveys/{id}/duplicate` (own draft) | Respondent | 403 |
+| `POST /api/owner/surveys/{id}/duplicate` (own draft) | Owner (own) | 201 |
+| `POST /api/owner/surveys/{id}/duplicate` (owner1 draft) | Owner (other) | 404 |
+| `POST /api/owner/surveys` (valid four-type create body) | Anonymous | 401 |
+| `POST /api/owner/surveys` (valid four-type create body) | Respondent | 403 |
+| `POST /api/owner/surveys` (valid four-type create body) | Owner (own) | 201 |
+| `POST /api/owner/surveys` (valid four-type create body) | Owner (other) | 201 (create has no target ownership) |
+| `POST /api/surveys/{id}/responses` (published, eligible) | Anonymous | 401 |
+| `POST /api/surveys/{id}/responses` (published, eligible) | Eligible Respondent | 201 |
+| `POST /api/surveys/{id}/responses` (published, selected; respondent excluded) | Non-eligible Respondent | 404 |
+| `POST /api/surveys/{id}/responses` (survey owner) | Owner (own) | 403 |
+| `POST /api/surveys/{id}/responses` (another owner's survey) | Owner (other) | 403 |
+| `POST /api/owner/surveys/{id}/close` (own published) | Anonymous | 401 |
+| `POST /api/owner/surveys/{id}/close` (own published) | Respondent | 403 |
+| `POST /api/owner/surveys/{id}/close` (own published) | Owner (own) | 200 |
+| `POST /api/owner/surveys/{id}/close` (owner1 published) | Owner (other) | 404 |
+| `GET /api/owner/surveys/{id}/eligibility` (own survey) | Anonymous | 401 |
+| `GET /api/owner/surveys/{id}/eligibility` (own survey) | Respondent | 403 |
+| `GET /api/owner/surveys/{id}/eligibility` (own survey) | Owner (own) | 200 |
+| `GET /api/owner/surveys/{id}/eligibility` (owner1 survey) | Owner (other) | 404 |
+| `PUT /api/owner/surveys/{id}/eligibility` (own draft) | Anonymous | 401 |
+| `PUT /api/owner/surveys/{id}/eligibility` (own draft) | Respondent | 403 |
+| `PUT /api/owner/surveys/{id}/eligibility` (own draft) | Owner (own) | 200 |
+| `PUT /api/owner/surveys/{id}/eligibility` (owner1 draft) | Owner (other) | 404 |
+| `GET /api/owner/surveys/respondents` | Anonymous | 401 |
+| `GET /api/owner/surveys/respondents` | Respondent | 403 |
+| `GET /api/owner/surveys/respondents` | Owner (own) | 200 |
+| `GET /api/owner/surveys/respondents` | Owner (other) | 200 (owner-only list has no survey target) |
+| `GET /api/surveys` (published survey, respondent eligible) | Anonymous | 401 |
+| `GET /api/surveys` (published survey, respondent eligible) | Eligible Respondent | 200; survey listed |
+| `GET /api/surveys` (published selected survey, respondent excluded) | Non-eligible Respondent | 200; survey absent |
+| `GET /api/surveys` | Owner (own) | 403 |
+| `GET /api/surveys` | Owner (other) | 403 |
+| `GET /api/surveys/{id}` (published, eligible) | Anonymous | 401 |
+| `GET /api/surveys/{id}` (published, eligible) | Eligible Respondent | 200 |
+| `GET /api/surveys/{id}` (published, respondent excluded) | Non-eligible Respondent | 404 |
+| `GET /api/surveys/{id}` (published survey) | Owner (own) | 403 |
+| `GET /api/surveys/{id}` (published survey) | Owner (other) | 403 |
+| `GET /api/owner/surveys/{id}/responses` (own published identified) | Anonymous | 401 |
+| `GET /api/owner/surveys/{id}/responses` (own published identified) | Respondent | 403 |
+| `GET /api/owner/surveys/{id}/responses` (own published identified) | Owner (own) | 200 |
+| `GET /api/owner/surveys/{id}/responses` (owner1 survey) | Owner (other) | 404 |
+| `GET /api/responses` (history list) | Anonymous | 401 |
+| `GET /api/responses` (history list) | Respondent | 200; own rows only |
+| `GET /api/responses` (history list) | Owner (own) | 403 |
+| `GET /api/responses` (history list) | Owner (other) | 403 |
+| `GET /api/responses/{id}` (respondent's own response) | Anonymous | 401 |
+| `GET /api/responses/{id}` (respondent's own response) | Respondent (owner of response) | 200 |
+| `GET /api/responses/{id}` (another respondent's response) | Respondent (not owner) | 403 |
+| `GET /api/responses/{id}` (respondent's response) | Owner (own) | 403 |
+| `GET /api/responses/{id}` (respondent's response) | Owner (other) | 403 |
+
+**TO CONFIRM — CHG-06:** the respondents-list endpoint, response shape and 401/403/200 role matrix are now recorded in system-SDS §§6.1 and 7, matching the API contract. CHG-06 remains pending teammate confirmation; do not treat the endpoint or create-time eligibility in TC-INT-15 / TC-E2E-08 as approved until that confirmation is recorded.
+
+#### Sprint 1 regression statement
+
+Run the unchanged Sprint 1 suites protecting F-01..F-05 and Lab 7 alongside the Sprint 2 tests: `server/tests/unit/f01-unit.test.js` and `server/tests/api/f01-api.test.js` (F-01); `server/tests/unit/f02-unit.test.js` and `server/tests/api/f02-api.test.js` (F-02); `server/tests/unit/f03-unit.test.js` and `server/tests/api/f03-api.test.js` (F-03); `server/tests/unit/f04-unit.test.js` and `server/tests/api/f04-api.test.js` (F-04); `server/tests/unit/f05-unit.test.js` and `server/tests/api/f05-api.test.js` (F-05); `server/tests/integration/system.test.js`; and `e2e/f01.spec.js`, `e2e/f03.spec.js`, `e2e/f04.spec.js`, `e2e/f05.spec.js`, `e2e/system.spec.js`, and `e2e/system-f01.spec.js`. Lab 7 session lifecycle remains protected by `server/tests/api/f01-api.test.js` (TC-F01-16..23 contract) and `server/tests/integration/system.test.js` (TC-INT-04); reuse its `loginUser` / `cookieFrom` session setup and timestamp-fixture pattern. **None of these existing suites may be modified or disabled.** Record baseline pass/fail/skip counts as **to be filled from the run** for unit, API+integration, and E2E layers; this documentation-only task does not run them.
+
+**TO CONFIRM — regression inventory:** `e2e/f02.spec.js`, named by Sprint 1 TC-F02-13, remains absent from the current E2E file listing. TC-E2E-12 now specifies that file path and requires both IDs in its Playwright title; implementation remains outside this docs-only change.
 
 ## 4. Definition of Done (Sprint 2)
 
@@ -85,7 +179,7 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F06-08 | 08 | API | invalid bodies (AC-F06-08 set) | PUT | 422 `fields[]`; original structure intact |
 | TC-F06-09 | 09 | Integration | fault injected on 2nd question re-insert | PUT | safe error envelope; original structure intact (rollback) |
 | TC-F06-10 | 10 | E2E | owner draft in UI | edit/save invalid form/delete with confirm/duplicate | states render, inline errors, redirect and list update |
-| TC-F06-11 | 02, 07 | API/DB | draft; publish and delete sent in parallel | race | exactly one succeeds, loser 409; no partial rows |
+| TC-F06-11 | 02, 07 | API/DB | draft; publish and delete sent in parallel | race | exactly one winner and one loser: publish 200 and delete 409 leaves the survey published, or delete 200/204 and publish 404 leaves the survey gone; never both succeed, publish 409 with the row missing, or a survey both deleted and published |
 | TC-F06-12 | 01 | API/DB | owner draft; PUT body also carries another owner's `ownerId`, `status:"published"`, `mode:"anonymous"` and `role:"admin"` | `PUT /api/owner/surveys/{id}` | 200 with the edit applied; ownerId/status/mode/publishedAt and user roles unchanged in the DB |
 
 ### F-07 Additional question types
@@ -264,12 +358,12 @@ Counts per feature (AC / TC) and coverage:
 | F-09 | 9 | 16 | 9/9 | 16/16 | none |
 | F-10 | 10 | 17 | 10/10 | 17/17 | none |
 | F-11 | 9 | 11 | 9/9 | 11/11 | none |
-| System | – | 9 | – | 9/9 (TC-INT-08 → AC-F06-01, AC-F07-05, AC-F08-01, AC-F09-05, AC-F10-03, AC-F11-07; TC-INT-09 → AC-F06-04/05, AC-F08-04, AC-F09-08, AC-F10-05, AC-F11-04/08; TC-E2E-06 → AC-F06-10, AC-F08-09, AC-F09-09; TC-E2E-07 → AC-F07-12, AC-F10-10, AC-F11-09; TC-MAN-03 → AC-F06-10, AC-F07-12, AC-F08-09, AC-F09-09, AC-F10-10, AC-F11-09; TC-INT-10 → AC-F01-02; TC-INT-11 → AC-F01-04; TC-INT-12 → AC-F01-02, AC-F01-06; TC-INT-13 → AC-F01-04, AC-F01-07) | none |
-| **Total** | **59** | **95** | **59/59** | **95/95** | **none** |
+| System | – | 21 | – | 21/21 (prior TC-INT-08..13, TC-E2E-06/07, TC-MAN-03 mappings retained; TC-INT-14 → AC-F01-04, AC-F03-05, AC-F04-09, AC-F06-04/05, AC-F07-01/03, AC-F08-04, AC-F09-04/05/08, AC-F10-05, AC-F11-01/04/08; TC-INT-15 → AC-F06-01, AC-F07-01/02/03/05/09, AC-F08-01/05/06/07, AC-F09-02/04/05/09, AC-F10-01/03, AC-F11-01/05/07; TC-INT-16 → AC-F03-01/02, AC-F04-04, AC-F06-01/02/11, AC-F08-02/05; TC-INT-17 → AC-F01-05/12/13/14/15/19, AC-F06-05, AC-F09-08, AC-F10-05, AC-F11-04/08; TC-INT-18 → AC-F01-09, AC-F06-09, AC-F09-08, AC-F10-05, AC-F11-04; TC-INT-19 → AC-F03-01/02, AC-F06-01/02; TC-INT-20 → AC-F03-01/02, AC-F06-01/02; TC-E2E-08 → AC-F06-10, AC-F08-09, AC-F09-09; TC-E2E-09 → AC-F07-12, AC-F11-01/09; TC-E2E-10 → AC-F10-03/10; TC-E2E-11 → AC-F09-04/09; TC-E2E-12 → Sprint 1 AC-F02-09) | CHG-06 confirmation and TC-E2E-12 implementation remain pending |
+| **Total** | **59** | **107** | **59/59** | **107/107** | **none, except the TO CONFIRM items above** |
 
-The four AC-F01 rows above are Sprint 1 ACs (in `../sprint-1/feature-specs.md`) covered by the PR #81 regression tests; they are not counted in the 59 Sprint 2 ACs.
+The four AC-F01 rows above are Sprint 1 ACs (in `../sprint-1/feature-specs.md`) covered by the PR #81 regression tests; AC-F02-09 for TC-E2E-12 is also a Sprint 1 AC. These Sprint 1 ACs are not counted in the 59 Sprint 2 ACs.
 
-Gaps found and fixed while writing this file: none outstanding — every AC was assigned ≥ 1 TC and every TC was assigned AC IDs that exist in `feature-specs.md` (TC-INT-10..13 → Sprint 1 AC-F01-02/04/06/07 in `../sprint-1/feature-specs.md`); no orphan TCs remain (the AC↔TC table above is the authoritative mapping).
+Gaps/status: CHG-06 remains pending teammate confirmation; `e2e/f02.spec.js` is still absent and remains an implementation follow-up. The respondents-list endpoint and permissions are now in system-SDS §§6.1/7, and TC-INT-16's race outcomes are explicit. No additional feature AC gap was found: every new TC is mapped to an existing Sprint 2 AC or Sprint 1 AC-F02-09, and all listed AC IDs are valid. The AC↔TC table above is the authoritative mapping.
 
 ## 7. Execution and evidence rules
 
@@ -278,6 +372,21 @@ Unchanged from Sprint 1 (`../sprint-1/tests.md` §4): run the full suite on the 
 ## 8. Known limitations (Sprint 2 initial)
 
 Eligibility cap of 200 ids (D-13, confirmed); no eligibility import/CSV; raw viewer has no filtering/sorting beyond newest-first paging (F-14 territory); no CSV export (F-13); free_text answers are not analysed (F-14); client 401 mid-session redirect gap from Lab 7 remains open (CHG-03 §11). Login may reveal which emails exist: `bcrypt.compare` runs only when a user record is found, so unknown emails fail slightly faster (pre-existing since Sprint 1, out of scope for Sprint 2). Development databases that used the removed guest preview may still contain a `user guest@example.test` row and old guest sessions; reset them if encountered.
+
+### Known limitations / follow-up: concurrent-delete status mismatch
+
+If a survey is deleted after the route's initial ownership check but before its conditional write, these operations can report a state conflict even though the survey no longer exists:
+
+| Endpoint | Current outcome when the survey is gone at the conditional write | Desired outcome |
+|---|---|---|
+| `PUT /api/owner/surveys/{id}` | `409 INVALID_STATE_TRANSITION` | `404 NOT_FOUND` |
+| `POST /api/owner/surveys/{id}/close` | `409 INVALID_STATE_TRANSITION` | `404 NOT_FOUND` when missing; retain 409 when the survey still exists in a non-published state |
+
+Risk: **low** — the conditional write makes no change; this is only an incorrect status code, with no data corruption.
+
+The related `DELETE /api/owner/surveys/{id}` and `PUT /api/owner/surveys/{id}/eligibility` paths re-check for a missing survey and return 404. `POST /api/owner/surveys/{id}/duplicate` returns 404 when its transactional source lookup finds the survey missing; a delete after that read is outside this status-only follow-up.
+
+Disposition: tracked in Issue #<N>, target: Sprint 3 hardening (F-15) before 2026-12-13
 
 ## 9. Revision history
 
@@ -290,3 +399,10 @@ Eligibility cap of 200 ids (D-13, confirmed); no eligibility import/CSV; raw vie
 | v0.5 | 2026-12-11 | Registered TC-F09-15 (owner-detail contract) and TC-F08-13/TC-F09-16 (migrations 007/008 on older data); updated AC mappings and counts to 59 AC / 91 TC | Issue #76 review |
 | v0.6 | 2026-12-12 | Corrected TC-F10-08 to simulate unsupported mode at the Prisma read boundary; direct insertion conflicts with the database `CHECK (mode='identified')` constraint | CHG-07, issue #77 |
 | v0.7 | 2026-12-12 | Added TC-F10-14..17 for numeric unknown IDs, closed multi-page F-05 consistency, UI/API total equality and client timestamp formatting; updated AC mappings and planned counts to 59 AC / 95 TC | PR #84 review audit |
+| v0.8 | 2026-12-13 | Added Issue #78 system-test contract TC-INT-14..18 and TC-E2E-08..12; documented Sprint 1 regression suites, TO CONFIRM gaps, traceability and planned counts of 59 AC / 105 TC | Issue #78 |
+| v0.9 | 2026-12-13 | Closed Issue #78 contract gaps: aligned respondents-list permission with SDS while retaining CHG-06 pending status; specified TC-E2E-12 path/title, Lab 7 DB timestamp setup, and allowed publish/edit/delete race outcomes | Issue #78 follow-up |
+| v0.10 | 2026-12-13 | Added TC-INT-19 for the concurrent publish/edit regression and updated system/total planned counts to 20 system tests and 106 total tests | Issue #78 |
+| v0.11 | 2026-12-13 | Added TC-INT-20 for publish/delete race handling and updated system/total planned counts to 21 system tests and 107 total tests | Issue #78 follow-up |
+| v0.12 | 2026-12-13 | Corrected TC-F06-11 publish/delete race outcomes: a delete winner means the publish loser returns 404, not 409 | CHG-11, found by TC-INT-16 in Issue #78 |
+| v0.13 | 2026-12-13 | Registered the concurrent-delete status mismatch for survey edit and close, including current/desired outcomes and Sprint 3 follow-up | PR #78 review evidence |
+| v0.14 | 2026-12-13 | Replaced the follow-up issue placeholder with `Issue #<N>` for the concurrent-delete race limitation | PR #78 review follow-up |

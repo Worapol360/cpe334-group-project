@@ -377,7 +377,7 @@ describe('F-06 Draft Survey Management API Tests', () => {
     }
   });
 
-  it('TC-F06-11: publish racing delete on the same draft -> exactly one succeeds, the loser gets 409 and no partial rows are left', async () => {
+  it('TC-F06-11 (updated by CHG-11): publish racing delete on the same draft -> one winner and one contract-correct loser', async () => {
     const cookie = await loginUser(OWNER1);
     const survey = await getSeedSurvey(DRAFT_TITLE);
     const questionIdsBefore = await prisma.question.findMany({
@@ -395,19 +395,25 @@ describe('F-06 Draft Survey Management API Tests', () => {
 
     const results = [publishRes, deleteRes];
     const winners = results.filter((r) => r.status === 200 || r.status === 204);
-    const losers = results.filter((r) => r.status === 409);
+    const losers = results.filter((r) => r.status === 404 || r.status === 409);
 
     expect(winners).toHaveLength(1);
     expect(losers).toHaveLength(1);
-    expect(losers[0].body.error?.code).toBe('INVALID_STATE_TRANSITION');
+    expect(losers[0].body.error?.code).toBe(
+      losers[0].status === 404 ? 'NOT_FOUND' : 'INVALID_STATE_TRANSITION',
+    );
 
     const after = await snapshotSurvey(survey.id);
     if (after.survey === null) {
-      // delete won: nothing may remain
+      // Updated by CHG-11: deleted survey is not found by the losing publish.
+      expect(publishRes.status).toBe(404);
+      expect(deleteRes.status).toBe(204);
       expect(after.questions).toEqual([]);
       expect(after.responses).toBe(0);
     } else {
       // publish won: the whole definition must still be there
+      expect(publishRes.status).toBe(200);
+      expect(deleteRes.status).toBe(409);
       expect(after.survey.status).toBe('published');
       expect(after.questions.map((q) => q.id)).toEqual(questionIdsBefore.map((q) => q.id));
       for (const question of after.questions) {
