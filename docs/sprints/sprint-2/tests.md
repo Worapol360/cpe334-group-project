@@ -3,7 +3,7 @@
 | Item | Value |
 |---|---|
 | Sprint | 2 (F-06 … F-11) |
-| Version | v0.12 |
+| Version | v0.13 |
 | Date | 2026-12-13 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
@@ -373,6 +373,21 @@ Unchanged from Sprint 1 (`../sprint-1/tests.md` §4): run the full suite on the 
 
 Eligibility cap of 200 ids (D-13, confirmed); no eligibility import/CSV; raw viewer has no filtering/sorting beyond newest-first paging (F-14 territory); no CSV export (F-13); free_text answers are not analysed (F-14); client 401 mid-session redirect gap from Lab 7 remains open (CHG-03 §11). Login may reveal which emails exist: `bcrypt.compare` runs only when a user record is found, so unknown emails fail slightly faster (pre-existing since Sprint 1, out of scope for Sprint 2). Development databases that used the removed guest preview may still contain a `user guest@example.test` row and old guest sessions; reset them if encountered.
 
+### Known limitations / follow-up: concurrent-delete status mismatch
+
+If a survey is deleted after the route's initial ownership check but before its conditional write, these operations can report a state conflict even though the survey no longer exists:
+
+| Endpoint | Current outcome when the survey is gone at the conditional write | Desired outcome |
+|---|---|---|
+| `PUT /api/owner/surveys/{id}` | `409 INVALID_STATE_TRANSITION` | `404 NOT_FOUND` |
+| `POST /api/owner/surveys/{id}/close` | `409 INVALID_STATE_TRANSITION` | `404 NOT_FOUND` when missing; retain 409 when the survey still exists in a non-published state |
+
+Risk: **low** — the conditional write makes no change; this is only an incorrect status code, with no data corruption.
+
+The related `DELETE /api/owner/surveys/{id}` and `PUT /api/owner/surveys/{id}/eligibility` paths re-check for a missing survey and return 404. `POST /api/owner/surveys/{id}/duplicate` returns 404 when its transactional source lookup finds the survey missing; a delete after that read is outside this status-only follow-up.
+
+Disposition: tracked in Issue #[ISSUE_NUMBER_TO_FILL], target: Sprint 3 hardening (F-15) before 2026-12-13
+
 ## 9. Revision history
 
 | Version | Date | Change | Reason |
@@ -389,3 +404,4 @@ Eligibility cap of 200 ids (D-13, confirmed); no eligibility import/CSV; raw vie
 | v0.10 | 2026-12-13 | Added TC-INT-19 for the concurrent publish/edit regression and updated system/total planned counts to 20 system tests and 106 total tests | Issue #78 |
 | v0.11 | 2026-12-13 | Added TC-INT-20 for publish/delete race handling and updated system/total planned counts to 21 system tests and 107 total tests | Issue #78 follow-up |
 | v0.12 | 2026-12-13 | Corrected TC-F06-11 publish/delete race outcomes: a delete winner means the publish loser returns 404, not 409 | CHG-11, found by TC-INT-16 in Issue #78 |
+| v0.13 | 2026-12-13 | Registered the concurrent-delete status mismatch for survey edit and close, including current/desired outcomes and Sprint 3 follow-up | PR #78 review evidence |
