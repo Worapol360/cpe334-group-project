@@ -1,6 +1,6 @@
 # Feature Inventory
 
-Version v0.1 – 2026-11-10. Requirement IDs refer to `srs.md`.
+Version v0.2 – 2026-12-09 (Sprint 2 contracts for F-06..F-11, issue #74; baseline v0.1 – 2026-11-10). Requirement IDs refer to `srs.md`.
 
 ## 1. Sprint 1 features
 
@@ -22,20 +22,22 @@ Version v0.1 – 2026-11-10. Requirement IDs refer to `srs.md`.
 | TEST-01 | Sprint 1 integration & E2E testing | Cross-feature API journey, authorization matrix, E2E journeys | NFR-01, NFR-03, NFR-04, NFR-06, NFR-07, NFR-09 | Issue #07, branch `test/issue-07-sprint1-integration-e2e` |
 | SYS-03 | Delivery: Docker, CI/CD, GCP | Container image, CI on PRs, deploy from `main`, persistence | NFR-08, NFR-10 | Lab 5 (due 2026-11-15); design in `system-sds.md` §11 |
 
-## 3. Later-sprint features (allocated now, contracts elaborated later)
+## 3. Later-sprint features (allocated now; Sprint 2 contracts written, Sprint 3 contracts later)
 
-| ID | Feature | Requirements | Depends on | Sprint |
-|---|---|---|---|---|
-| F-06 | Draft survey management (edit, delete, duplicate) | FR-12, BR-04 | F-02, F-03 | 2 |
-| F-07 | Additional question types (free-text, multi-select) | FR-14, BR-05, BR-06 | F-02, F-04, F-05 | 2 |
-| F-08 | Close survey | FR-13, BR-11, BR-02 | F-03 | 2 |
-| F-09 | Eligibility control | FR-15, BR-10 (replaced) | F-04, F-08 | 2 |
-| F-10 | Raw response access policy and viewer | FR-16, BR-07 (revised) | F-04, F-05 | 2 |
-| F-11 | Respondent response history | FR-17 | F-04 | 2 |
-| F-12 | Anonymous mode with identity/answer separation | FR-18, BR-12, NFR-12 | F-04, F-10 | 3 |
-| F-13 | CSV export | FR-19 | F-10, F-12 | 3 |
-| F-14 | Advanced analysis and filtering | FR-20, NFR-11 | F-05, F-07 | 3 |
-| F-15 | Hardening: usability, regression, error handling | NFR-07, NFR-09, NFR-11 | all | 3 |
+| ID | Feature | Requirements | Depends on | Sprint | Status | AC range |
+|---|---|---|---|---|---|---|
+| F-06 | Draft survey management (edit, delete, duplicate) | FR-12, BR-04 | F-02, F-03 | 2 | Contract defined (not implemented) | AC-F06-01..10 |
+| F-07 | Additional question types (free-text, multi-select) | FR-14, BR-05, BR-06 | F-02, F-04, F-05 | 2 | Contract defined (not implemented) | AC-F07-01..12 |
+| F-08 | Close survey | FR-13, BR-11, BR-02 | F-03 | 2 | Contract defined (not implemented) | AC-F08-01..09 |
+| F-09 | Eligibility control | FR-15, BR-10 (replaced) | F-04, F-08 | 2 | Contract defined (not implemented) | AC-F09-01..09 |
+| F-10 | Raw response access policy and viewer | FR-16, BR-07 (revised) | F-04, F-05 | 2 | Contract defined (not implemented) | AC-F10-01..10 |
+| F-11 | Respondent response history | FR-17 | F-04 | 2 | Contract defined (not implemented) | AC-F11-01..09 |
+| F-12 | Anonymous mode with identity/answer separation | FR-18, BR-12, NFR-12 | F-04, F-10 | 3 | Not started | – |
+| F-13 | CSV export | FR-19 | F-10, F-12 | 3 | Not started | – |
+| F-14 | Advanced analysis and filtering | FR-20, NFR-11 | F-05, F-07 | 3 | Not started | – |
+| F-15 | Hardening: usability, regression, error handling | NFR-07, NFR-09, NFR-11 | all | 3 | Not started | – |
+
+Sprint 2 contracts live in `sprints/sprint-2/feature-specs.md`, `api-spec.md`, `ui-spec.md`, `tests.md` (59 AC, 76 planned tests; decisions D-01..D-25 in `feature-specs.md`). Sprint 2 work is tracked by issues: #74 contracts (`docs/issue-74-sprint2-contracts`), #75 F-06/F-07 (`feat/issue-75-f06-f07`), #76 F-08/F-09 (`feat/issue-76-f08-f09`), #77 F-10/F-11 (`feat/issue-77-f10-f11`), #78 system tests (`test/issue-78-sprint2-system`), #79 release (`chore/issue-79-sprint2-release`) — see `sprints/plan.md` §3.
 
 ## 4. Feature sizing rationale (Sprint 1)
 

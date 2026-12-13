@@ -29,9 +29,7 @@ authRouter.post(
     }
 
     const user = await prisma.user.findUnique({ where: { email: result.email } });
-    const passwordOk = user
-      ? await bcrypt.compare(result.password, user.passwordHash)
-      : false;
+    const passwordOk = user ? await bcrypt.compare(result.password, user.passwordHash) : false;
     if (!user || !passwordOk) {
       res.status(401).json(errorBody('INVALID_CREDENTIALS', 'Invalid email or password'));
       return;

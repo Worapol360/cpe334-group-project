@@ -89,6 +89,36 @@ export default function SurveyDetail() {
     });
   };
 
+  const handleTextChange = (questionId, text) => {
+    setAnswers((prev) => ({
+      ...prev,
+      [questionId]: { text },
+    }));
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      delete next[questionId];
+      return next;
+    });
+  };
+
+  const handleToggleMulti = (questionId, optionId) => {
+    setAnswers((prev) => {
+      const current = prev[questionId]?.optionIds || [];
+      const nextIds = current.includes(optionId)
+        ? current.filter((id) => id !== optionId)
+        : [...current, optionId];
+      return {
+        ...prev,
+        [questionId]: { optionIds: nextIds },
+      };
+    });
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      delete next[questionId];
+      return next;
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (myResponseId || submitting) return;
@@ -100,6 +130,38 @@ export default function SurveyDetail() {
     if (Array.isArray(survey?.questions)) {
       for (const q of survey.questions) {
         const ans = answers[q.id];
+
+        if (q.type === 'free_text') {
+          const text = (ans?.text ?? '').trim();
+          if (!text) {
+            errors[q.id] = 'Please answer this question';
+          } else if (text.length > 1000) {
+            errors[q.id] = 'Answer must be at most 1000 characters';
+          } else {
+            formattedAnswers.push({ questionId: q.id, text });
+          }
+          continue;
+        }
+
+        if (q.type === 'multi_select') {
+          const optionIds = ans?.optionIds || [];
+          const min = typeof q.minSelections === 'number' ? q.minSelections : 1;
+          const max =
+            typeof q.maxSelections === 'number'
+              ? q.maxSelections
+              : Array.isArray(q.options)
+                ? q.options.length
+                : optionIds.length;
+          if (optionIds.length === 0) {
+            errors[q.id] = 'Please answer this question';
+          } else if (optionIds.length < min || optionIds.length > max) {
+            errors[q.id] = `Please select between ${min} and ${max} options`;
+          } else {
+            formattedAnswers.push({ questionId: q.id, optionIds });
+          }
+          continue;
+        }
+
         if (!ans) {
           errors[q.id] = 'Please answer this question';
           continue;
@@ -331,6 +393,62 @@ export default function SurveyDetail() {
                                 </button>
                               );
                             })}
+                          </div>
+                        )}
+
+                        {/* Free text questions */}
+                        {q.type === 'free_text' && (
+                          <div style={{ marginTop: '0.75rem' }}>
+                            <textarea
+                              data-testid={`answer-text-${q.id}`}
+                              value={answers[q.id]?.text ?? ''}
+                              onChange={(e) => handleTextChange(q.id, e.target.value)}
+                              maxLength={1000}
+                              rows={4}
+                              placeholder="Type your answer..."
+                              style={{
+                                width: '100%',
+                                padding: '0.5rem',
+                                border: qError ? '1px solid #ef4444' : '1px solid #d1d5db',
+                                borderRadius: '4px',
+                                fontSize: '1rem',
+                                fontFamily: 'inherit',
+                                resize: 'vertical',
+                                boxSizing: 'border-box',
+                              }}
+                            />
+                            <p style={{ margin: '0.25rem 0 0', fontSize: '0.8rem', color: '#6b7280' }}>
+                              {(answers[q.id]?.text ?? '').length} / 1000 characters
+                            </p>
+                          </div>
+                        )}
+
+                        {/* Multi select questions */}
+                        {q.type === 'multi_select' && q.options && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.75rem' }}>
+                            {q.options.map((opt) => (
+                              <label
+                                key={opt.id}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '0.5rem',
+                                  cursor: isFormDisabled ? 'not-allowed' : 'pointer',
+                                  padding: '0.25rem 0',
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  data-testid={`answer-ms-${q.id}`}
+                                  name={`question-${q.id}`}
+                                  value={opt.id}
+                                  checked={(answers[q.id]?.optionIds || []).includes(opt.id)}
+                                  onChange={() => handleToggleMulti(q.id, opt.id)}
+                                  disabled={isFormDisabled}
+                                />
+                                <span>{opt.label}</span>
+                              </label>
+                            ))}
                           </div>
                         )}
 

@@ -3,26 +3,91 @@ import { prisma } from '../../persistence/prisma.js';
 import {
   createSurveyWithQuestions,
   listSurveysByOwner,
+  findSurveyScope,
   findSurveyById,
   publishSurveyIfDraft,
+  closeSurveyIfPublished,
+  replaceSurveyDefinition,
+  duplicateSurveyAsDraft,
+  deleteSurveyIfDraft,
 } from '../../persistence/surveys.js';
+import { findRawResponsesPage } from '../../persistence/responses.js';
 import { loadSummaryCounts } from '../../persistence/summaries.js';
 import { validateSurveyInput } from '../../domain/survey.js';
-import { publishSurvey } from '../../domain/publication.js';
+import { canViewRawResponses, publishSurvey } from '../../domain/publication.js';
 import { aggregate } from '../../domain/summary.js';
+import {
+  findSurveyEligibility,
+  listRespondents,
+  updateSurveyEligibility,
+} from '../../persistence/eligibilities.js';
 import { asyncHandler, errorBody } from '../errors.js';
 import { loadSession, requireRole } from '../middleware/session.js';
+import { parsePagination } from '../pagination.js';
 
 export const ownerSurveysRouter = Router();
 
 ownerSurveysRouter.use(loadSession);
 ownerSurveysRouter.use(requireRole('owner'));
 
+/**
+ * F-06 scope rule: an unknown id, a non-numeric id and another owner's survey
+ * are all a 404 so that F-06 endpoints never leak survey data.
+ */
+async function findOwnedSurvey(req, res) {
+  if (!/^\d+$/.test(req.params.id)) {
+    res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+    return null;
+  }
+
+  const survey = await findSurveyById(prisma, parseInt(req.params.id, 10));
+  if (!survey || survey.ownerId !== req.user.id) {
+    res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+    return null;
+  }
+
+  return survey;
+}
+
+function sendNotDraft(res) {
+  res
+    .status(409)
+    .json(
+      errorBody('INVALID_STATE_TRANSITION', 'Only draft surveys can be modified'),
+    );
+}
+
+async function respondToPublishMiss(res, surveyId, ownerId, error) {
+  const current = await findSurveyById(prisma, surveyId);
+  if (!current || current.ownerId !== ownerId) {
+    res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+    return;
+  }
+
+  if (current.status !== 'draft') {
+    const message = current.status === 'published'
+      ? 'Survey has already been published'
+      : `Survey cannot be published from status "${current.status}"`;
+    res.status(409).json(errorBody('INVALID_STATE_TRANSITION', message));
+    return;
+  }
+
+  throw error || new Error('Conditional publish did not update the existing draft');
+}
+
 ownerSurveysRouter.get(
   '/',
   asyncHandler(async (req, res) => {
     const surveys = await listSurveysByOwner(prisma, req.user.id);
     res.status(200).json({ surveys });
+  }),
+);
+
+ownerSurveysRouter.get(
+  '/respondents',
+  asyncHandler(async (req, res) => {
+    const respondents = await listRespondents(prisma);
+    res.status(200).json({ respondents });
   }),
 );
 
@@ -47,7 +112,61 @@ ownerSurveysRouter.get(
       return;
     }
 
-    res.status(200).json({ survey });
+    const { eligibilityMode, eligibilities, ...surveyFields } = survey;
+    res.status(200).json({
+      survey: {
+        ...surveyFields,
+        eligibility: {
+          mode: eligibilityMode,
+          respondentIds: eligibilities.map((entry) => entry.respondentId),
+        },
+      },
+    });
+  }),
+);
+
+ownerSurveysRouter.get(
+  '/:id/eligibility',
+  asyncHandler(async (req, res) => {
+    const survey = await findOwnedSurvey(req, res);
+    if (!survey) return;
+
+    const eligibility = await findSurveyEligibility(prisma, survey.id);
+    if (!eligibility) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    res.status(200).json({ eligibility });
+  }),
+);
+
+ownerSurveysRouter.put(
+  '/:id/eligibility',
+  asyncHandler(async (req, res) => {
+    const survey = await findOwnedSurvey(req, res);
+    if (!survey) return;
+
+    const result = await updateSurveyEligibility(prisma, {
+      surveyId: survey.id,
+      ownerId: req.user.id,
+      body: req.body,
+    });
+
+    if (result.outcome === 'not_found') {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+    if (result.outcome === 'conflict') {
+      sendNotDraft(res);
+      return;
+    }
+    if (result.outcome === 'invalid') {
+      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', result.fields));
+      return;
+    }
+
+    res.status(200).json({ eligibility: result.eligibility });
   }),
 );
 
@@ -85,6 +204,120 @@ ownerSurveysRouter.get(
   }),
 );
 
+ownerSurveysRouter.get(
+  '/:id/responses',
+  asyncHandler(async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    const surveyId = Number(req.params.id);
+    if (!Number.isSafeInteger(surveyId)) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    const survey = await prisma.survey.findUnique({
+      where: { id: surveyId },
+      select: { id: true, ownerId: true, status: true, mode: true },
+    });
+    if (!survey || survey.ownerId !== req.user.id) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+    if (!canViewRawResponses({ actor: req.user, survey })) {
+      res
+        .status(409)
+        .json(errorBody('INVALID_STATE_TRANSITION', 'Raw responses are available after publishing'));
+      return;
+    }
+
+    const pagination = parsePagination(req.query);
+    if (pagination.fields) {
+      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', pagination.fields));
+      return;
+    }
+
+    const { page, limit } = pagination;
+    const result = await findRawResponsesPage(prisma, {
+      surveyId,
+      ownerId: req.user.id,
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    const responses = result.responses.map((response) => ({
+      responseId: response.id,
+      submittedAt: response.submittedAt.toISOString(),
+      respondent: {
+        id: response.respondent.id,
+        displayName: response.respondent.displayName,
+        email: response.respondent.email,
+      },
+      answers: response.answers.map((answer) => {
+        const common = {
+          questionId: answer.questionId,
+          questionText: answer.question.text,
+          type: answer.question.type,
+        };
+        if (answer.question.type === 'free_text') {
+          return { ...common, text: answer.textValue };
+        }
+        if (answer.question.type === 'rating') {
+          return { ...common, ratingValue: answer.ratingValue };
+        }
+        if (answer.question.type === 'single_choice') {
+          return {
+            ...common,
+            optionId: answer.optionId,
+            optionLabel: answer.option?.label ?? null,
+          };
+        }
+        if (answer.question.type === 'multi_select') {
+          return {
+            ...common,
+            optionIds: answer.answerOptions.map((selection) => selection.optionId),
+            optionLabels: answer.answerOptions.map((selection) => selection.option.label),
+          };
+        }
+        throw new Error(`Unsupported response question type: ${answer.question.type}`);
+      }),
+    }));
+
+    res.status(200).json({ responses, page, limit, total: result.total });
+  }),
+);
+
+ownerSurveysRouter.post(
+  '/:id/close',
+  asyncHandler(async (req, res) => {
+    const existing = await findOwnedSurvey(req, res);
+    if (!existing) return;
+
+    const closed = await closeSurveyIfPublished(prisma, {
+      surveyId: existing.id,
+      ownerId: req.user.id,
+    });
+    if (!closed) {
+      res
+        .status(409)
+        .json(errorBody('INVALID_STATE_TRANSITION', 'Survey is already closed or not published'));
+      return;
+    }
+
+    const survey = await prisma.survey.findUnique({
+      where: { id: existing.id },
+      select: {
+        id: true,
+        status: true,
+        publishedAt: true,
+        closedAt: true,
+      },
+    });
+    res.status(200).json({ survey });
+  }),
+);
+
 ownerSurveysRouter.post(
   '/',
   asyncHandler(async (req, res) => {
@@ -115,37 +348,187 @@ ownerSurveysRouter.post(
 
     const surveyId = parseInt(req.params.id, 10);
 
-    const survey = await findSurveyById(prisma, surveyId);
-    if (!survey) {
+    // Scope first: unknown ids are 404 and another owner's survey is 403.
+    const scope = await findSurveyScope(prisma, surveyId);
+    if (!scope) {
       res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
       return;
     }
 
-    if (survey.ownerId !== req.user.id) {
+    if (scope.ownerId !== req.user.id) {
       res.status(403).json(errorBody('FORBIDDEN', 'You do not have permission to access this survey'));
       return;
     }
 
-    const result = publishSurvey(survey);
-    if (!result.ok) {
-      if (result.code === 'INVALID_STATE_TRANSITION') {
-        res.status(409).json(errorBody('INVALID_STATE_TRANSITION', result.message));
-        return;
+    // Read, BR-05 validation and the draft-only write share one Repeatable
+    // Read transaction so the definition comes from a single snapshot.
+    let outcome;
+    let exhaustedSerializationError;
+    for (let retry = 0; ; retry += 1) {
+      try {
+        outcome = await prisma.$transaction(
+          async (tx) => {
+            const survey = await findSurveyById(tx, surveyId);
+            if (!survey) return { kind: 'gone' };
+            const result = publishSurvey(survey);
+            if (!result.ok) {
+              return result.code === 'INVALID_STATE_TRANSITION'
+                ? { kind: 'not_draft', message: result.message }
+                : { kind: 'invalid', fields: result.fields };
+            }
+
+            const published = await publishSurveyIfDraft(tx, surveyId, result.publishedAt);
+            if (!published) {
+              return { kind: 'conditional_miss' };
+            }
+
+            return { kind: 'ok' };
+          },
+          { isolationLevel: 'RepeatableRead' },
+        );
+        break;
+      } catch (error) {
+        if (error?.code !== 'P2034') throw error;
+        if (retry >= 3) {
+          exhaustedSerializationError = error;
+          break;
+        }
       }
-      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', result.fields));
+    }
+
+    if (exhaustedSerializationError) {
+      await respondToPublishMiss(res, surveyId, req.user.id, exhaustedSerializationError);
       return;
     }
 
-    const published = await publishSurveyIfDraft(prisma, surveyId, result.publishedAt);
-    if (!published) {
-      res
-        .status(409)
-        .json(errorBody('INVALID_STATE_TRANSITION', 'Survey has already been published'));
+    if (outcome.kind === 'gone' || outcome.kind === 'conditional_miss') {
+      await respondToPublishMiss(
+        res,
+        surveyId,
+        req.user.id,
+        new Error('Conditional publish did not update the existing draft'),
+      );
+      return;
+    }
+
+    if (outcome.kind === 'not_draft') {
+      res.status(409).json(errorBody('INVALID_STATE_TRANSITION', outcome.message));
+      return;
+    }
+
+    if (outcome.kind === 'invalid') {
+      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', outcome.fields));
       return;
     }
 
     const updated = await findSurveyById(prisma, surveyId);
     res.status(200).json({ survey: updated });
+  }),
+);
+
+// F-06: replace the whole definition of a draft survey (BR-05 re-applied).
+ownerSurveysRouter.put(
+  '/:id',
+  asyncHandler(async (req, res) => {
+    const existing = await findOwnedSurvey(req, res);
+    if (!existing) return;
+
+    if (existing.status !== 'draft') {
+      sendNotDraft(res);
+      return;
+    }
+
+    const result = validateSurveyInput(req.body);
+    if (!result.valid) {
+      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', result.fields));
+      return;
+    }
+
+    const updated = await replaceSurveyDefinition(prisma, {
+      surveyId: existing.id,
+      ownerId: req.user.id,
+      title: result.title,
+      description: result.description,
+      questions: result.questions,
+    });
+
+    if (!updated) {
+      sendNotDraft(res);
+      return;
+    }
+
+    res.status(200).json({ survey: updated });
+  }),
+);
+
+// F-06: delete a draft survey (204, no body).
+ownerSurveysRouter.delete(
+  '/:id',
+  asyncHandler(async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    const surveyId = parseInt(req.params.id, 10);
+
+    // Scope probe first: unknown or foreign ids are a plain 404 before any
+    // write is attempted.
+    const scope = await findSurveyScope(prisma, surveyId);
+    if (!scope || scope.ownerId !== req.user.id) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    // Conditional delete: the draft-only guard is part of the statement itself,
+    // so a concurrent publish turns this into a no-op instead of a lost row.
+    const deleted = await deleteSurveyIfDraft(prisma, {
+      surveyId,
+      ownerId: req.user.id,
+    });
+
+    if (deleted) {
+      res.status(204).end();
+      return;
+    }
+
+    const current = await findSurveyScope(prisma, surveyId);
+    if (!current || current.ownerId !== req.user.id) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    sendNotDraft(res);
+  }),
+);
+
+// F-06: copy a draft survey into a new draft with fresh ids.
+ownerSurveysRouter.post(
+  '/:id/duplicate',
+  asyncHandler(async (req, res) => {
+    const existing = await findOwnedSurvey(req, res);
+    if (!existing) return;
+
+    if (existing.status !== 'draft') {
+      sendNotDraft(res);
+      return;
+    }
+
+    const result = await duplicateSurveyAsDraft(prisma, {
+      surveyId: existing.id,
+      ownerId: req.user.id,
+    });
+
+    if (result.outcome === 'not_found') {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+    if (result.outcome === 'conflict') {
+      sendNotDraft(res);
+      return;
+    }
+
+    res.status(201).json({ survey: result.survey });
   }),
 );
 

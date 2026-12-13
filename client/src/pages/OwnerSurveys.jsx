@@ -1,12 +1,30 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
 import { api, ApiError } from '../api.js';
 
 export default function OwnerSurveys() {
+  const navigate = useNavigate();
   const [surveys, setSurveys] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [duplicatingId, setDuplicatingId] = useState(null);
+  const [duplicateError, setDuplicateError] = useState(null);
+
+  async function handleDuplicate(surveyId) {
+    setDuplicatingId(surveyId);
+    setDuplicateError(null);
+    try {
+      const data = await api(`/api/owner/surveys/${surveyId}/duplicate`, { method: 'POST' });
+      if (data?.survey) {
+        navigate(`/owner/surveys/${data.survey.id}`);
+      }
+    } catch (err) {
+      setDuplicateError(err instanceof ApiError ? err.message : 'Failed to duplicate survey');
+    } finally {
+      setDuplicatingId(null);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -65,6 +83,12 @@ export default function OwnerSurveys() {
           </div>
         )}
 
+        {duplicateError && (
+          <div data-testid="duplicate-error" role="alert" style={{ color: '#dc2626', marginBottom: '1rem' }}>
+            {duplicateError}
+          </div>
+        )}
+
         {!loading && !error && surveys.length === 0 && (
           <div data-testid="empty-state" style={{ textAlign: 'center', padding: '3rem 1rem', border: '1px dashed #ccc', borderRadius: '8px' }}>
             <p style={{ fontSize: '1.1rem', color: '#666', marginBottom: '1rem' }}>No surveys yet</p>
@@ -104,6 +128,7 @@ export default function OwnerSurveys() {
                   </td>
                   <td style={{ padding: '0.75rem' }}>
                     <span
+                      data-testid="status-badge"
                       style={{
                         padding: '0.2rem 0.6rem',
                         borderRadius: '9999px',
@@ -122,6 +147,25 @@ export default function OwnerSurveys() {
                     {new Date(survey.createdAt).toLocaleDateString()}
                   </td>
                   <td style={{ padding: '0.75rem' }}>
+                    {survey.status === 'draft' && (
+                      <button
+                        type="button"
+                        data-testid="survey-duplicate"
+                        onClick={() => handleDuplicate(survey.id)}
+                        disabled={duplicatingId === survey.id}
+                        style={{
+                          color: '#2563eb',
+                          background: 'none',
+                          border: 'none',
+                          cursor: duplicatingId === survey.id ? 'not-allowed' : 'pointer',
+                          fontSize: '0.9rem',
+                          padding: 0,
+                          marginRight: '0.75rem',
+                        }}
+                      >
+                        {duplicatingId === survey.id ? 'Duplicating…' : 'Duplicate'}
+                      </button>
+                    )}
                     <Link to={`/owner/surveys/${survey.id}`} style={{ color: '#2563eb', textDecoration: 'none' }}>
                       View →
                     </Link>

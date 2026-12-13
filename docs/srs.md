@@ -6,8 +6,8 @@
 | Theme | 10 – Review, Feedback, and Survey System |
 | Context | Department course and teaching feedback surveys |
 | Team | `<Student A name / ID>`, `<Student B name / ID>` |
-| Version | v0.1 – 2026-11-10 (baseline, branch `docs/issue-01-sprint1-specification`) |
-| Related | `features.md`, `traceability.md`, `system-sds.md`, `sprints/plan.md`, `sprints/sprint-1/feature-specs.md, api-spec.md, ui-spec.md, tests.md` |
+| Version | v0.3 – 2026-12-09 (Sprint 2 contracts F-06..F-11, branch `docs/issue-74-sprint2-contracts`; baseline v0.1 – 2026-11-10) |
+| Related | `features.md`, `traceability.md`, `system-sds.md`, `sprints/plan.md`, `sprints/sprint-1/feature-specs.md, api-spec.md, ui-spec.md, tests.md`, `sprints/sprint-2/feature-specs.md, api-spec.md, ui-spec.md, tests.md` |
 
 ---
 
@@ -75,12 +75,12 @@ Free-text and multi-select questions, editing/deleting drafts, closing surveys, 
 | BR-02 | A response is accepted only for a survey in status `published`. Responses to `draft` or `closed` surveys are rejected. | 1 |
 | BR-03 | Only the owner of a survey may publish it, and only from status `draft`. Any other transition is rejected. | 1 |
 | BR-04 | The question structure of a survey may be modified only while it is `draft`. | 1 (domain guard) / 2 (edit endpoint) |
-| BR-05 | A survey definition is valid only if: title non-empty (≤ 200 chars); 1–20 questions; question text non-empty (≤ 500 chars); `single_choice` has 2–10 options; `rating` has no options. | 1 |
-| BR-06 | A response is valid only if: it has exactly one answer for each question of that survey; a `single_choice` answer references an option of that question; a `rating` answer is an integer 1–5. | 1 |
-| BR-07 | Data visibility: an owner sees only **aggregates** of their own surveys (no raw answers in Sprint 1); a respondent sees only their own response. | 1 |
+| BR-05 | A survey definition is valid only if: title non-empty (≤ 200 chars); 1–20 questions; question text non-empty (≤ 500 chars); `single_choice` has 2–10 options; `rating` has no options. **Sprint 2 (CHG-04): `free_text` has no options; `multi_select` has 2–10 options and selection bounds `1 ≤ minSelections ≤ maxSelections ≤ optionCount` (defaults 1 and option count).** | 1 / 2 |
+| BR-06 | A response is valid only if: it has exactly one answer for each question of that survey; a `single_choice` answer references an option of that question; a `rating` answer is an integer 1–5. **Sprint 2 (CHG-04): a `free_text` answer is a trimmed, non-empty string ≤ 1000 chars; a `multi_select` answer is a non-empty set of that question's option ids within its selection bounds, with no duplicates.** | 1 / 2 |
+| BR-07 | Data visibility: an owner sees only **aggregates** of their own surveys (no raw answers in Sprint 1); a respondent sees only their own response. **Sprint 2 (CHG-04): the owner may read raw responses of their own `published`/`closed` identified surveys through the F-10 viewer — respondent name, username and submission time plus answers; never password hashes, tokens or session data; the F-05 summary stays aggregate-only (free-text values appear only in F-10 and in the respondent's own detail).** | 1 / 2 |
 | BR-08 | Only role `owner` may manage surveys and only role `respondent` may submit responses. Ownership is derived from the session, never from client-supplied ids or roles. | 1 |
 | BR-09 | Sprint 1 surveys are in **identified** mode: every response is linked to its respondent. The UI/API must not call such responses "anonymous". | 1 |
-| BR-10 | Eligibility (Sprint 1 assumption): every logged-in respondent may answer any published survey. | 1 |
+| BR-10 | Sprint 1 assumption (F-04): every logged-in respondent may answer any published survey. **Sprint 2 (CHG-04, replaced by F-09):** eligibility is `all respondents` (default) or an owner-selected list of respondent accounts (max 200 ids), set only while the survey is `draft` (changes after publish rejected); an ineligible respondent does not see the survey in the list and gets 404 on detail and submit. | 1 / 2 |
 | BR-11 | A survey can be closed only by its owner from `published`; closed surveys reject responses. | 2 |
 | BR-12 | Anonymous mode must store answers without any link to respondent identity, while still preventing duplicate participation (documented privacy design). | 3 |
 
@@ -135,7 +135,7 @@ Free-text and multi-select questions, editing/deleting drafts, closing surveys, 
 | Q-01 | Final technology stack of the group app? | **Open** – must be resolved and written in `system-sds.md` §2 before starting F-01. |
 | Q-02 | Does the TA accept a seeded `closed` survey for the Sprint 1 "closed survey" rejection? | **Open** – ask TA; fallback: test at domain level and add close in Sprint 2. |
 | Q-03 | May an owner answer another owner's survey? | Resolved: no (BR-08). |
-| Q-04 | Are respondents' identities visible to owners? | Resolved for Sprint 1: not visible (BR-07, DEC-09). Revisit in Sprint 2 raw-data policy. |
+| Q-04 | Are respondents' identities visible to owners? | Resolved for Sprint 1: not visible (BR-07, DEC-09). **Resolved in Sprint 2 (CHG-04): yes, through the F-10 raw-response viewer for the owner's own `published`/`closed` identified surveys — respondent name, username and submission time; the summary stays aggregate-only.** |
 
 ## 10. Revision history
 
@@ -143,3 +143,4 @@ Free-text and multi-select questions, editing/deleting drafts, closing surveys, 
 |---|---|---|---|
 | v0.1 | 2026-11-10 | `<A>`, `<B>` | Initial baseline |
 | v0.2 | 2026-11-28 | Worapol360, aranedlek | Revised NFR-06 for CHG-03: replaced fixed TTL with sliding idle timeout (30 min) and absolute max (8 h) |
+| v0.3 | 2026-12-09 | Worapol360, aranedlek | Sprint 2 contracts (CHG-04, issue #74): BR-05/BR-06 extended for `free_text`/`multi_select`; BR-07 revised for the F-10 raw-response viewer; BR-10 replaced by F-09 eligibility control; Q-04 resolved; related docs updated for F-06..F-11 |

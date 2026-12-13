@@ -5,6 +5,9 @@ import {
   createResponseWithAnswers,
   findResponseBySurveyAndRespondent,
   DuplicateResponseError,
+  ResponseValidationError,
+  SurveyNotFoundError,
+  SurveyNotOpenError,
 } from '../../persistence/responses.js';
 import { validateResponse } from '../../domain/response.js';
 import { asyncHandler, errorBody } from '../errors.js';
@@ -12,11 +15,13 @@ import { loadSession, requireRole } from '../middleware/session.js';
 
 export const surveysRouter = Router();
 
+const requireRespondent = requireRole('respondent');
+
 surveysRouter.use(loadSession);
-surveysRouter.use(requireRole('respondent'));
 
 surveysRouter.get(
   '/',
+  requireRespondent,
   asyncHandler(async (req, res) => {
     const surveys = await listPublishedSurveys(prisma, req.user?.id);
     res.status(200).json({ surveys });
@@ -25,6 +30,7 @@ surveysRouter.get(
 
 surveysRouter.get(
   '/:id',
+  requireRespondent,
   asyncHandler(async (req, res) => {
     if (!/^\d+$/.test(req.params.id)) {
       res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
@@ -32,7 +38,7 @@ surveysRouter.get(
     }
 
     const surveyId = parseInt(req.params.id, 10);
-    const survey = await findPublishedSurveyById(prisma, surveyId);
+    const survey = await findPublishedSurveyById(prisma, surveyId, req.user.id);
     if (!survey) {
       res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
       return;
@@ -52,6 +58,7 @@ surveysRouter.get(
 
 surveysRouter.post(
   '/:id/responses',
+  requireRespondent,
   asyncHandler(async (req, res) => {
     if (!/^\d+$/.test(req.params.id)) {
       res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
@@ -59,53 +66,11 @@ surveysRouter.post(
     }
 
     const surveyId = parseInt(req.params.id, 10);
-
-    // 1. Check survey exists
-    const survey = await prisma.survey.findUnique({
-      where: { id: surveyId },
-      include: {
-        questions: {
-          orderBy: { position: 'asc' },
-          include: {
-            options: {
-              orderBy: { position: 'asc' },
-            },
-          },
-        },
-      },
-    });
-
-    if (!survey) {
-      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
-      return;
-    }
-
-    // 2. Check survey status is 'published' (BR-02)
-    if (survey.status !== 'published') {
-      res.status(409).json(errorBody('SURVEY_NOT_OPEN', 'Survey is not open for responses'));
-      return;
-    }
-
-    // 3. Duplicate pre-check (BR-01)
-    const existing = await findResponseBySurveyAndRespondent(prisma, surveyId, req.user.id);
-    if (existing) {
-      res.status(409).json(errorBody('DUPLICATE_RESPONSE', 'You have already submitted a response to this survey'));
-      return;
-    }
-
-    // 4. Validate answers against survey questions (BR-06)
-    const validation = validateResponse(survey, req.body);
-    if (!validation.valid) {
-      res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', validation.fields));
-      return;
-    }
-
-    // 5. Atomic insert with DB-level unique constraint guard
     try {
       const response = await createResponseWithAnswers(prisma, {
         surveyId,
         respondentId: req.user.id,
-        answers: validation.answers,
+        validateAnswers: (survey) => validateResponse(survey, req.body),
       });
 
       res.status(201).json({
@@ -118,6 +83,18 @@ surveysRouter.post(
     } catch (err) {
       if (err instanceof DuplicateResponseError || err.code === 'DUPLICATE_RESPONSE') {
         res.status(409).json(errorBody('DUPLICATE_RESPONSE', 'You have already submitted a response to this survey'));
+        return;
+      }
+      if (err instanceof ResponseValidationError || err.code === 'VALIDATION_ERROR') {
+        res.status(422).json(errorBody('VALIDATION_ERROR', 'Validation failed', err.fields));
+        return;
+      }
+      if (err instanceof SurveyNotOpenError || err.code === 'SURVEY_NOT_OPEN') {
+        res.status(409).json(errorBody('SURVEY_NOT_OPEN', 'Survey is not open for responses'));
+        return;
+      }
+      if (err instanceof SurveyNotFoundError || err.code === 'NOT_FOUND') {
+        res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
         return;
       }
       throw err;
