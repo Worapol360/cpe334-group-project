@@ -1,6 +1,6 @@
 # Requirements Traceability
 
-Version v1.1 – 2026-12-13 (CHG-13: F-12 supersedes five Sprint 1/2 test expectations; prior Sprint 3 contract version v1.0 – 2026-12-13). Chain: **Requirement → Feature/Responsibility → Sprint → AC → Planned test → Result**. Sprint 1 execution results are in `sprints/sprint-1/tests.md` §6; Sprint 2 execution & release records are in `sprints/sprint-2/tests.md` §10 and `sprints/sprint-2/release-evidence.md`.
+Version v1.2 – 2026-12-13 (CHG-14: F-13 CSV export executed and passing; CHG-13: F-12 supersedes five Sprint 1/2 test expectations; prior Sprint 3 contract version v1.0 – 2026-12-13). Chain: **Requirement → Feature/Responsibility → Sprint → AC → Planned test → Result**. Sprint 1 execution results are in `sprints/sprint-1/tests.md` §6; Sprint 2 execution & release records are in `sprints/sprint-2/tests.md` §10 and `sprints/sprint-2/release-evidence.md`.
 
 ## 1. Functional requirements
 
@@ -25,7 +25,7 @@ Version v1.1 – 2026-12-13 (CHG-13: F-12 supersedes five Sprint 1/2 test expect
 | FR-16 Raw-data viewer | F-10 (identified), F-12 (anonymous answer-only projection) | 2 / 3 | AC-F10-01..10, AC-F12-09 | TC-F10-01..17, TC-F12-09/10, TC-INT-08/09/14/15/17/18, TC-E2E-07/10 | Planned (not run) |
 | FR-17 Response history | F-11 | 2 | AC-F11-01..09 | TC-F11-01..11, TC-INT-08/09/14/15/17/18, TC-E2E-07/09 | Planned (not run) |
 | FR-18 Anonymous mode | F-12 | 3 | AC-F12-01..11 | TC-F12-01..12 | Planned (not run) |
-| FR-19 CSV export | F-13 | 3 | AC-F13-01..12 | TC-F13-01..12 | Planned (not run) |
+| FR-19 CSV export | F-13 | 3 | AC-F13-01..12 | TC-F13-01..12 | Executed — Pass (commit `72030d3`, `npm test`, 2026-12-13) |
 | FR-20 Advanced analysis | F-14 | 3 | AC-F14-01..13 | TC-F14-01..13 | Planned (not run) |
 | FR-21 Bounded hardening | F-15 | 3 | AC-F15-01..13 | TC-F15-01..14 | Planned (not run) |
 =======
@@ -36,7 +36,7 @@ Version v1.1 – 2026-12-13 (CHG-13: F-12 supersedes five Sprint 1/2 test expect
 | FR-16 Raw-data viewer | F-10 | 2 | AC-F10-01..10 | TC-F10-01..17, TC-INT-08/09/14/15/17/18, TC-E2E-07/10 | Executed — Pass (CI #49074172745, sprint-2/release-evidence.md) |
 | FR-17 Response history | F-11 | 2 | AC-F11-01..09 | TC-F11-01..11, TC-INT-08/09/14/15/17/18, TC-E2E-07/09 | Executed — Pass (CI #49074172745, sprint-2/release-evidence.md) |
 | FR-18 Anonymous mode | F-12 | 3 | planned | – | Planned (Sprint 3) |
-| FR-19 CSV export | F-13 | 3 | planned | – | Planned (Sprint 3) |
+| FR-19 CSV export | F-13 | 3 | AC-F13-01..12 | TC-F13-01..12 | Executed — Pass (commit `72030d3`, `npm test`, 2026-12-13) |
 | FR-20 Advanced analysis | F-14 | 3 | planned | – | Planned (Sprint 3) |
 >>>>>>> origin/sprint2-staging
 
@@ -151,5 +151,6 @@ System tests from Issue #78 (PR #86, merged into `sprint2-staging` @ `3036777`) 
 | CHG-11 | 2026-12-13 | Corrected TC-F06-11: a deleted survey is not found, so publish returns 404 when delete wins; the publish winner still returns 200 and causes delete to return 409. Found by TC-INT-16 in Issue #78 | Team (issue #78) | `docs/sprints/sprint-2/tests.md` (TC-F06-11, TC-INT-16), this file |
 | CHG-12 | 2026-12-13 | Sprint 3 anonymous contract widens `surveys.mode` from identified-only to identified/anonymous, preserving identified records; adds separate anonymous answer tables and participation separation; supersedes F-10's non-identified-mode rejection with answer-only anonymous rows and extends F-05/F-11 projections | Draft contract for review (issue #87) | `docs/sprints/sprint-3/feature-specs.md` (D-26, D-29..D-36), `docs/sprints/sprint-3/api-spec.md`, `docs/srs.md` (FR-16, BR-07), `docs/system-sds.md` (§4, §6.1, §7, §8, §9) |
 | CHG-13 | 2026-12-13 | F-12 supersedes TC-F02-11, TC-F07-11, TC-F10-08, TC-F10-13 and TC-F10-11: create-time anonymous mode is honored instead of defaulted/forced to identified, and owning Owners may view published/closed anonymous answers without identity; status/owner/role protections, draft denial and unsupported-mode denial remain | Product owner authorization (Issue #88) | `docs/sprints/sprint-1/tests.md` (TC-F02-11 supersession note), `docs/sprints/sprint-2/tests.md` (TC-F07-11, TC-F10-08/11/13 supersession note), `docs/sprints/sprint-3/tests.md` (CHG-13), F-12 D-26/D-27/D-34, AC-F12-02/09, TC-F12-02/09 |
+| CHG-14 | 2026-12-13 | Recorded F-13 CSV export execution results: TC-F13-01..12 pass for commit `72030d3` (`npm test`: 48 unit / 202 API+integration / 49 E2E, 0 failures). No contract, code or test expectations changed; documentation only | Team (issue #89) | FR-19, `docs/sprints/sprint-3/tests.md` (§11) |
 
 *(Add a row for each later change; never delete rows.)*

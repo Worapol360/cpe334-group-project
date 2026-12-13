@@ -3,7 +3,7 @@
 | Item | Value |
 |---|---|
 | Sprint | 3 (F-12 … F-15) |
-| Version | v0.3 |
+| Version | v0.4 |
 | Date | 2026-12-13 |
 | Status | **Draft** |
 | Authors | Student A (Worapol360), Student B (aranedlek) |
@@ -189,12 +189,12 @@ F-12 tests TC-F12-10/11 and F-13 tests TC-F13-02/06/09/11 add new privacy, consi
 
 ## 11. Execution and evidence log
 
-No tests were run for this documentation-only task. Do not use production credentials or run DB-backed suites without an approved test environment.
+F-13 is recorded from an executed run; F-12, F-14 and F-15 results remain unrecorded here. Do not use production credentials or run DB-backed suites without an approved test environment.
 
 | Test | Result | Commit / evidence |
 |---|---|---|
 | Planned TC-F12-01..12 | Not run (contract draft) | |
-| Planned TC-F13-01..12 | Not run (contract draft) | |
+| TC-F13-01..12 | Executed — Pass | Commit `72030d3`, `npm test` (unit 48/0/0, API+integration 202/0/0, E2E 49/0/0), 2026-12-13 |
 | Planned TC-F14-01..13 | Not run (contract draft) | |
 | Planned TC-F15-01..14 | Not run (contract draft) | |
 
@@ -219,6 +219,7 @@ These updates implement D-26/D-27 and D-34: anonymous mode is now a supported mo
 | v0.1 | 2026-12-13 | Initial Sprint 3 STS for F-12/F-13; 23 AC / 24 planned tests | Issue #87 |
 | v0.2 | 2026-12-13 | Added F-14/F-15 STS and full Sprint 3 consistency table; 49 AC / 51 planned tests | Issue #87 |
 | v0.3 | 2026-12-13 | Recorded CHG-13 superseding the create-mode and anonymous-viewer expectations in five Sprint 1/2 tests | Issue #88 |
+| v0.4 | 2026-12-13 | Recorded F-13 execution results for commit `72030d3`: `npm test` (unit 48/0/0, API+integration 202/0/0, E2E 49/0/0), TC-F13-01..12 pass | Issue #89 |
 
 ## Consistency check
 
