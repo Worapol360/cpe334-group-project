@@ -666,7 +666,10 @@ describe('Sprint 2 system tests (Issue #78)', () => {
         request(app).post(`/api/owner/surveys/${editRaceSurvey.id}/publish`).set('Cookie', ownerCookie),
       ]);
       expect([200, 409]).toContain(editResult.status);
-      expect(publishResult.status).toBe(200);
+      expect(
+        publishResult.status,
+        `publish must succeed during edit race: ${JSON.stringify(publishResult.body)}`,
+      ).toBe(200);
       expect(publishResult.body.survey.status).toBe('published');
       const editedFinal = await prisma.survey.findUnique({
         where: { id: editRaceSurvey.id },
