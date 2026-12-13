@@ -12,8 +12,14 @@ import {
   duplicateSurveyAsDraft,
   deleteSurveyIfDraft,
 } from '../../persistence/surveys.js';
-import { findRawAnonymousResponsesPage, findRawResponsesPage } from '../../persistence/responses.js';
+import {
+  findExportAnonymousResponses,
+  findExportIdentifiedResponses,
+  findRawAnonymousResponsesPage,
+  findRawResponsesPage,
+} from '../../persistence/responses.js';
 import { loadSummaryCounts } from '../../persistence/summaries.js';
+import { buildSurveyCsv, exportFilename } from '../../domain/csv.js';
 import { validateSurveyInput, validateSurveyMode } from '../../domain/survey.js';
 import { canViewRawResponses, publishSurvey } from '../../domain/publication.js';
 import { aggregate } from '../../domain/summary.js';
@@ -27,6 +33,8 @@ import { loadSession, requireRole } from '../middleware/session.js';
 import { parsePagination } from '../pagination.js';
 
 export const ownerSurveysRouter = Router();
+
+export { encodeCsvCell, neutralizeFormula } from '../../domain/csv.js';
 
 ownerSurveysRouter.use(loadSession);
 ownerSurveysRouter.use(requireRole('owner'));
@@ -393,6 +401,72 @@ ownerSurveysRouter.get(
         }));
 
     res.status(200).json({ responses, page, limit, total: result.total });
+  }),
+);
+
+ownerSurveysRouter.get(
+  '/:id/export.csv',
+  asyncHandler(async (req, res) => {
+    const queryKeys = Object.keys(req.query ?? {});
+    if (queryKeys.length > 0) {
+      const fields = queryKeys.map((field) => ({
+        field,
+        message: `Unsupported query parameter: ${field}`,
+      }));
+      res
+        .status(422)
+        .json(errorBody('VALIDATION_ERROR', 'CSV export does not accept query parameters', fields));
+      return;
+    }
+
+    if (!/^\d+$/.test(req.params.id)) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    const surveyId = Number(req.params.id);
+    if (!Number.isSafeInteger(surveyId)) {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+
+    const snapshot = await prisma.$transaction(
+      async (tx) => {
+        const survey = await findSurveyById(tx, surveyId);
+        if (!survey || survey.ownerId !== req.user.id) {
+          return { outcome: 'missing' };
+        }
+        if (!['published', 'closed'].includes(survey.status)) {
+          return { outcome: 'draft' };
+        }
+
+        const responses = survey.mode === 'anonymous'
+          ? await findExportAnonymousResponses(tx, surveyId, req.user.id)
+          : await findExportIdentifiedResponses(tx, surveyId, req.user.id);
+
+        return {
+          outcome: 'ok',
+          csv: buildSurveyCsv({ mode: survey.mode, questions: survey.questions, responses }),
+        };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+
+    if (snapshot.outcome === 'missing') {
+      res.status(404).json(errorBody('NOT_FOUND', 'Survey not found'));
+      return;
+    }
+    if (snapshot.outcome === 'draft') {
+      res
+        .status(409)
+        .json(errorBody('INVALID_STATE_TRANSITION', 'CSV export is available after publishing'));
+      return;
+    }
+
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    res.set('Content-Disposition', `attachment; filename="${exportFilename(surveyId)}"`);
+    res.set('Cache-Control', 'no-store');
+    res.status(200).send(snapshot.csv);
   }),
 );
 
