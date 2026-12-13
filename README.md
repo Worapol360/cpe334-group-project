@@ -20,7 +20,7 @@ Deferred to Sprint 3 (`F-12`..`F-15`):
 
 - Anonymous response mode (`F-12`), CSV export (`F-13`), advanced analysis & filtering (`F-14`), final hardening (`F-15`)
 
-Cloud deployment runs automatically on merges to `main` via `.github/workflows/deploy.yml` (GCP Artifact Registry, Cloud SQL Prisma migrations `001`..`008`, Cloud Run, and smoke test).
+Cloud deployment runs automatically on merges to `main` via `.github/workflows/deploy.yml` (GCP Artifact Registry, Cloud SQL Prisma 7 migrations (`001, 002, 004–008`), Cloud Run, and smoke test).
 
 ## Prerequisites
 

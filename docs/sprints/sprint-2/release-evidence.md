@@ -18,8 +18,8 @@
 |---|---|---|---|---|
 | Sprint 1 Baseline | `main` (PR #15) | `cd33748` | 2026-11-15 | Core vertical slice (`F-01`..`F-05`), 105 backend tests |
 | Lab 6 UAT Handoff | `v0.1.1-sprint1-uat` | `8d2f8d0` | 2026-11-19 | Local UAT guide & cases (PR #24) |
-| Lab 5 CI/CD & Cloud Run | `v0.1.2-lab5` | `7a705e2` | 2026-11-23 | Docker, GitHub Actions CI/CD, keyless WIF, GCP Cloud Run (`s3ed50763`) |
-| Lab 6 UAT Fix Release | `v0.1.3-sprint1-fix` | `c6a8c82` | 2026-11-28 | Fixed F-01 owner `/surveys` route guard (Issue #59 / PR #62–#63) |
+| Lab 5 CI/CD & Cloud Run | `v0.1.2-lab5` | `de6d513` | 2026-11-27 | Docker, GitHub Actions CI/CD, keyless WIF, GCP Cloud Run (`s3ed50763`), persistence evidence (PR #49) |
+| Lab 6 UAT Fix Release | `v0.1.3-sprint1-fix` | `c6a8c82` | 2026-11-29 | Fixed F-01 owner `/surveys` route guard (Issue #59 / PR #62–#63) |
 | Lab 7 Maintenance Release (Pre-Sprint 2 `main`) | `v0.2.0-lab7` | `ff66f6d` | 2026-11-29 | CHG-03 session policy (sliding idle 30m + absolute 480m), migration `005`, Cloud Run rev `s3ed50763-00007-bwq` |
 | Sprint 2 Staging (Pre-Release) | `sprint2-staging` | `3036777` | 2026-12-13 | `F-06`..`F-11` + system tests merged (PRs #80–#86), CI Run `49074172745` (`266/266` pass) |
 | Sprint 2 Release | `v0.2.0-sprint2` (`main`) | *Recorded on release merge* | 2026-12-13 | Release PR `sprint2-staging → main`, auto-deployed via `.github/workflows/deploy.yml` |
@@ -41,7 +41,7 @@
 - **No new secrets required for Sprint 2.** All runtime variables remain documented in `.env.example`, `server/.env.example`, and `README.md`.
 - **CHG-03 session variables confirmed:** `SESSION_IDLE_MINUTES=30` and `SESSION_ABSOLUTE_MINUTES=480` (`SESSION_TTL_MINUTES` deprecated and ignored).
 - **Secrets hygiene verified:** Repository `git grep` confirmed zero real passwords, API tokens, or private keys in Git; only `CHANGE_ME` / `ci-only-fake-password` placeholders exist.
-- **Deploy pipeline:** Merging `sprint2-staging → main` automatically runs `.github/workflows/deploy.yml` (full CI gate → Docker build & push → Cloud Run `s3ed50763-migrate` job applying migrations `006`–`008` → Cloud Run service `s3ed50763` rollout → `deploy/smoke_test.py`).
+- **Deploy pipeline:** Merging `sprint2-staging → main` automatically runs `.github/workflows/deploy.yml` (full CI gate → Docker build & push → Cloud Run `s3ed50763-migrate` job applying the 7 migrations (`001, 002, 004–008`), adding `006`–`008` on top of Lab 7 → Cloud Run service `s3ed50763` rollout → `deploy/smoke_test.py`).
 
 ---
 
@@ -56,7 +56,7 @@
 | **F-09** Respondent eligibility (`all` / `selected` ≤ 200) | #76 | #83 | `AC-F09-01..09` | CI Run `49074172745` (`3036777`) | Pass (16/16 TCs) | `v0.2.0-sprint2` |
 | **F-10** Raw-response access policy & paginated viewer | #77 | #84 | `AC-F10-01..10` | CI Run `49074172745` (`3036777`) | Pass (17/17 TCs) | `v0.2.0-sprint2` |
 | **F-11** Respondent response history (paginated) | #77 | #85 | `AC-F11-01..09` | CI Run `49074172745` (`3036777`) | Pass (11/11 TCs) | `v0.2.0-sprint2` |
-| **S2-05** System tests (`TC-INT-14..20`, `TC-E2E-08..11`) + race fixes | #78 | #86 | Cross-feature, RBAC matrix, concurrency, Lab 7 expiry on S2 routes | CI Run `49074172745` (`3036777`) | **266/266 Pass** (45 Unit + 178 API + 43 E2E; 0 fail, 0 skip) | `v0.2.0-sprint2` |
+| **S2-05** System tests (`TC-INT-14..20`, `TC-E2E-08..12`) + race fixes | #78 | #86 | Cross-feature, RBAC matrix, concurrency, Lab 7 expiry on S2 routes, `TC-E2E-12` (`e2e/f02.spec.js`) | CI Run `49074172745` (`3036777`) | **266/266 Pass** (45 Unit + 178 API + 43 E2E; 0 fail, 0 skip) | `v0.2.0-sprint2` |
 
 ---
 
@@ -66,7 +66,7 @@ Full item-by-item mapping is maintained in `docs/traceability.md` (v0.10):
 
 - **Functional Requirements:** `FR-01`..`FR-11` (Sprint 1) and `FR-12`..`FR-17` (Sprint 2) are all **Implemented & Executed — Pass** (`17/20` FRs delivered; `FR-18`..`FR-20` planned for Sprint 3).
 - **Business Rules:** `BR-01`..`BR-11` are all **Enforced & Verified — Pass** (`11/12` BRs delivered; `BR-12` anonymous separation planned for Sprint 3).
-- **Non-Functional Requirements:** `NFR-01`..`NFR-10` verified across Unit/API/Integration/E2E/CD (`TC-INT-01..20`, `TC-E2E-01..11`, Lab 5 CD, Lab 7 CHG-03); `NFR-11` & `NFR-12` planned for Sprint 3.
+- **Non-Functional Requirements:** `NFR-01`..`NFR-10` verified across Unit/API/Integration/E2E/CD (`TC-INT-01..20`, `TC-E2E-01..12`, Lab 5 CD, Lab 7 CHG-03); `NFR-11` & `NFR-12` planned for Sprint 3.
 
 ---
 
@@ -81,10 +81,10 @@ Full item-by-item mapping is maintained in `docs/traceability.md` (v0.10):
 | **CHG-04** | Sprint 2 Contracts (Issue #74 / PR #80) | BR-05..07, BR-10 / F-06..F-11 | Approved — extended question/answer rules, raw-viewer policy, eligibility replacing BR-10 | Closed | `v0.2.0-sprint2` (PR #80–#86) | Pass (266/266 CI #49074172745) |
 | **DEF-S2-01** | PR #81 Code Review (Issue #75) | AC-F01-02/04/06/07 | Fixed — removed undocumented guest preview endpoint and hardened non-bcrypt login check | Closed | `v0.2.0-sprint2` (PR #82) | Pass (`TC-INT-10..13`) |
 | **CHG-05** | Issue #76 Decision | BR-11 / F-03, F-08 | Approved — `TC-F03-04` legitimately updated so `published → closed` is allowed | Closed | `v0.2.0-sprint2` (PR #83) | Pass (`TC-F03-04`, `TC-F08-01..13`) |
-| **CHG-06** | Issue #76 Review | FR-15 / F-09 | Documented `GET /api/owner/surveys/respondents` + create-time eligibility picker | Pending formal teammate confirm | `v0.2.0-sprint2` (PR #83) | Pass (`TC-F09-13..15`, `TC-INT-14`) |
+| **CHG-06** | Issue #76 Review | FR-15 / F-09 | Confirmed — `GET /api/owner/surveys/respondents` + create-time eligibility picker approved as part of `v0.2.0-sprint2` (PR #94 review) | Closed | `v0.2.0-sprint2` (PR #83, confirmed PR #94) | Pass (`TC-F09-13..15`, `TC-INT-14`) |
 | **CHG-07** | Issue #77 Review | BR-09 / F-10 | Approved — `TC-F10-08` simulates non-identified mode at Prisma boundary due to DB `CHECK` | Closed | `v0.2.0-sprint2` (PR #84) | Pass (`TC-F10-08`) |
 | **DEF-S2-02** | Issue #78 System Tests (`TC-INT-16`) | BR-03, BR-04 / F-03, F-06 | Fixed — publish racing edit returned 409 on serialization failure; publish racing delete returned wrong status; F-11 response detail missed `free_text`/`multi_select` rendering | Closed | `v0.2.0-sprint2` (PR #86, commits `ae9de70`, `5cdc723`, `f86aeb5`) | Pass (`TC-INT-16`, `TC-INT-19`, `TC-INT-20`, `TC-E2E-09`) |
-| **CHG-08..11** | Issue #78 System Tests | F-03, F-06..F-11 | Approved — registered `TC-INT-14..20`, `TC-E2E-08..12`, aligned `TC-F06-11` delete-wins 404 | Closed | `v0.2.0-sprint2` (PR #86) | Pass (except `TC-E2E-12` pending) |
+| **CHG-08..11** | Issue #78 System Tests | F-02, F-03, F-06..F-11 | Approved — registered and implemented `TC-INT-14..20` and `TC-E2E-08..12` (incl. `e2e/f02.spec.js`, commit `5319f99`), aligned `TC-F06-11` delete-wins 404 | Closed | `v0.2.0-sprint2` (PR #86) | Pass (all 12/12 Issue #78 TCs passing in CI #49074172745) |
 
 ---
 
@@ -94,10 +94,8 @@ Full item-by-item mapping is maintained in `docs/traceability.md` (v0.10):
 - **Skipped tests:** `0`.
 - **Open defects / known limitations disclosed accurately:**
   1. **Concurrent-delete status mismatch (Low risk, no data corruption):** `PUT /api/owner/surveys/{id}` and `POST /api/owner/surveys/{id}/close` return `409 INVALID_STATE_TRANSITION` instead of `404 NOT_FOUND` if a concurrent delete wins between initial lookup and conditional write. Tracked in **Issue #91** (`[S3] F-15 Hardening`).
-  2. **`TC-E2E-12` (`e2e/f02.spec.js`) not yet implemented as a standalone file:** Sprint 1 F-02 survey creation is covered in unit/API/existing E2E tests, while the dedicated `e2e/f02.spec.js` spec is tracked for **Issue #91**.
-  3. **CHG-06 formal teammate confirmation:** `GET /api/owner/surveys/respondents` is implemented, documented in SDS §§6.1/7, and tested, with formal confirmation note left open in `docs/traceability.md`.
-  4. **Lab 7 client SPA mid-session 401 redirect (TD-02):** Backend enforces CHG-03 `401 UNAUTHENTICATED` across all Sprint 1 & Sprint 2 routes (`TC-INT-17`), while SPA auto-redirect on mid-session expiry remains deferred to **Issue #91**.
-  5. **Login timing difference (Low risk, pre-existing since Sprint 1):** `bcrypt.compare` runs only when the email exists; tracked for hardening review in **Issue #91**.
+  2. **Lab 7 client SPA mid-session 401 redirect (TD-02):** Backend enforces CHG-03 `401 UNAUTHENTICATED` across all Sprint 1 & Sprint 2 routes (`TC-INT-17`), while SPA auto-redirect on mid-session expiry remains deferred to **Issue #91**.
+  3. **Login timing difference (Low risk, pre-existing since Sprint 1):** `bcrypt.compare` runs only when the email exists; tracked for hardening review in **Issue #91**.
 
 ---
 
@@ -116,5 +114,5 @@ Full item-by-item mapping is maintained in `docs/traceability.md` (v0.10):
 | 2 | #88 | `F-12` Anonymous mode (`BR-12`, `NFR-12`) | 2026-12-13 |
 | 3 | #89 | `F-13` CSV export | 2026-12-13 |
 | 4 | #90 | `F-14` Advanced analysis & filtering (`NFR-11`) | 2026-12-13 |
-| 5 | #91 | `F-15` Hardening + system regression (incl. concurrent-delete 404, `TC-E2E-12`, TD-02) | 2026-12-13 |
+| 5 | #91 | `F-15` Hardening + system regression (incl. concurrent-delete 404, TD-02) | 2026-12-13 |
 | 6 | #92 | Final release, UAT re-test, traceability, deploy, video, PDF | 2026-12-13 |
