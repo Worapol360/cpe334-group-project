@@ -128,7 +128,11 @@ async function createIdentifiedResponse(
     data: { responseId: response.id, questionId: ratingQuestion.id, ratingValue: rating },
   });
   const multiAnswer = await prisma.answer.create({
-    data: { responseId: response.id, questionId: multi.id },
+    data: {
+      responseId: response.id,
+      questionId: multi.id,
+      optionId: multi.options[multiIndexes[0]].id,
+    },
   });
   if (multiIndexes.length > 0) {
     await prisma.answerOption.createMany({
