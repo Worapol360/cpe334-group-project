@@ -373,41 +373,34 @@ ownerSurveysRouter.post(
     }
 
     // Read, BR-05 validation and the draft-only write share one Repeatable
-    // Read transaction: the definition always comes from a single snapshot
-    // (never a half-deleted one) and a concurrent delete surfaces as a write
-    // conflict instead of a publish.
+    // Read transaction so the definition comes from a single snapshot.
     let outcome;
-    try {
-      outcome = await prisma.$transaction(
-        async (tx) => {
-          const survey = await findSurveyById(tx, surveyId);
-          if (!survey) return { kind: 'gone' };
-          const result = publishSurvey(survey);
-          if (!result.ok) {
-            return result.code === 'INVALID_STATE_TRANSITION'
-              ? { kind: 'not_draft', message: result.message }
-              : { kind: 'invalid', fields: result.fields };
-          }
+    for (let retry = 0; ; retry += 1) {
+      try {
+        outcome = await prisma.$transaction(
+          async (tx) => {
+            const survey = await findSurveyById(tx, surveyId);
+            if (!survey) return { kind: 'gone' };
+            const result = publishSurvey(survey);
+            if (!result.ok) {
+              return result.code === 'INVALID_STATE_TRANSITION'
+                ? { kind: 'not_draft', message: result.message }
+                : { kind: 'invalid', fields: result.fields };
+            }
 
-          const published = await publishSurveyIfDraft(tx, surveyId, result.publishedAt);
-          if (!published) {
-            return { kind: 'not_draft', message: 'Survey has already been published' };
-          }
+            const published = await publishSurveyIfDraft(tx, surveyId, result.publishedAt);
+            if (!published) {
+              return { kind: 'not_draft', message: 'Survey has already been published' };
+            }
 
-          return { kind: 'ok' };
-        },
-        { isolationLevel: 'RepeatableRead' },
-      );
-    } catch (error) {
-      // Repeatable Read refuses to overwrite a row a concurrent transaction
-      // changed after our snapshot (delete won the race).
-      if (error?.code === 'P2034') {
-        res
-          .status(409)
-          .json(errorBody('INVALID_STATE_TRANSITION', 'Survey has already been published'));
-        return;
+            return { kind: 'ok' };
+          },
+          { isolationLevel: 'RepeatableRead' },
+        );
+        break;
+      } catch (error) {
+        if (error?.code !== 'P2034' || retry >= 3) throw error;
       }
-      throw error;
     }
 
     if (outcome.kind === 'gone') {
