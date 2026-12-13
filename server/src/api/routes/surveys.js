@@ -4,6 +4,7 @@ import { listPublishedSurveys, findPublishedSurveyById } from '../../persistence
 import {
   createResponseWithAnswers,
   findResponseBySurveyAndRespondent,
+  participationExists,
   DuplicateResponseError,
   ResponseValidationError,
   SurveyNotFoundError,
@@ -46,13 +47,35 @@ surveysRouter.get(
 
     let myResponseId = null;
     if (req.user?.id) {
-      const myResp = await findResponseBySurveyAndRespondent(prisma, survey.id, req.user.id);
-      if (myResp) {
-        myResponseId = myResp.id;
+      if (survey.mode === 'anonymous') {
+        myResponseId = (await participationExists(prisma, survey.id, req.user.id)) ? true : null;
+      } else {
+        const myResp = await findResponseBySurveyAndRespondent(prisma, survey.id, req.user.id);
+        if (myResp) myResponseId = myResp.id;
       }
     }
 
-    res.status(200).json({ survey: { ...survey, myResponseId } });
+    res.status(200).json({
+      survey: {
+        id: survey.id,
+        title: survey.title,
+        description: survey.description,
+        mode: survey.mode,
+        questions: survey.questions.map((question) => ({
+          id: question.id,
+          position: question.position,
+          text: question.text,
+          type: question.type,
+          minSelections: question.minSelections,
+          maxSelections: question.maxSelections,
+          options: question.options.map((option) => ({
+            id: option.id,
+            label: option.label,
+          })),
+        })),
+        myResponseId,
+      },
+    });
   }),
 );
 
@@ -72,6 +95,11 @@ surveysRouter.post(
         respondentId: req.user.id,
         validateAnswers: (survey) => validateResponse(survey, req.body),
       });
+
+      if (response.mode === 'anonymous') {
+        res.status(201).json({ message: 'Response submitted', mode: 'anonymous' });
+        return;
+      }
 
       res.status(201).json({
         response: {

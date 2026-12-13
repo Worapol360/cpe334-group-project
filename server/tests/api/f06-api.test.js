@@ -417,7 +417,9 @@ describe('F-06 Draft Survey Management API Tests', () => {
       expect(after.survey.status).toBe('published');
       expect(after.questions.map((q) => q.id)).toEqual(questionIdsBefore.map((q) => q.id));
       for (const question of after.questions) {
-        expect(question.options.length).toBeGreaterThan(0);
+        if (question.type === 'single_choice' || question.type === 'multi_select') {
+          expect(question.options.length).toBeGreaterThan(0);
+        }
       }
     }
   });

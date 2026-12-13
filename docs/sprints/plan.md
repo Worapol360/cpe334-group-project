@@ -1,6 +1,6 @@
 # Three-Sprint Plan
 
-Version v0.2 – 2026-12-09 (Sprint 2 section added, issue #74; baseline v0.1 – 2026-11-10).
+Version v0.3 – 2026-12-13 (Sprint 3 contracts and work allocation added, issue #87; prior v0.2 – 2026-12-09).
 
 ## 1. Sprint overview
 
@@ -8,7 +8,7 @@ Version v0.2 – 2026-12-09 (Sprint 2 section added, issue #74; baseline v0.1 �
 |---|---|---|---|---|---|
 | **1** | Small working domain slice with authentication, permissions and persistence: create → publish → respond → summarise an *identified* survey | DOC-01, F-01, F-02, F-03, F-04, F-05, TEST-01 | DOC-01 → F-01 → F-02 → F-03 → F-04 → F-05 → TEST-01 | Release on `main` with tag; all Sprint 1 AC verified; local setup documented | Deliverable 1 (extended to 15 Nov, with Lab 5) |
 | **2** | Core expansion: complete survey lifecycle and richer questions | F-06, F-07, F-08, F-09, F-10, F-11 (+ Lab 5 SYS-03 maintained) | Sprint 1 release; F-08 before F-09; F-10 before Sprint 3 | Deployed integrated increment; contracts + tests for each feature | Deliverable 2 (29 Nov) |
-| **3** | Remaining features, integration and hardening | F-12, F-13, F-14, F-15 | F-10 before F-12/F-13 | Complete product, regression suite passing, remaining-work list empty or disclosed | Progress 29 Nov, complete by 13 Dec |
+| **3** | Remaining features, integration and hardening | F-12, F-13, F-14, F-15 | F-10 before F-12/F-13; then F-12 → F-13 → F-14 → F-15 | Complete product, regression suite passing, remaining-work list empty or disclosed | Progress 29 Nov, complete by 13 Dec |
 
 ## 2. Sprint 1 scope
 
@@ -125,9 +125,26 @@ Each owner writes the feature's contract and failing tests first; the reviewer r
 | Lab 5 due same day as Deliverable 1 | Finish TEST-01 early; Lab 5 starts from tagged release |
 | F-04 is the heaviest feature | Pair on its tests; B owns, A co-writes |
 
-## 8. Revision history
+## 8. Sprint 3 scope, owners and order (F-12 … F-15)
+
+**Contracts first.** The four feature contracts and the five system-level documents listed in issue #87 are committed before Sprint 3 tests, then implementation. Each feature follows the sequence contract review → failing tests → implementation → regression evidence. Do not start a later feature's implementation before its dependencies have passed their relevant gates.
+
+| Order | Feature | Owner | Reviewer | Dependencies / gate |
+|---:|---|---|---|---|
+| 0 | Sprint 3 contracts and system-doc updates (#87) | Student A | Student B | Commit both documentation batches before Sprint 3 tests or code. |
+| 1 | F-12 Anonymous mode and identity/answer separation | Student A | Student B | F-04/F-10; migration, duplicate/rollback and schema/query privacy gate. |
+| 2 | F-13 CSV export | Student A | Student B | F-10 and F-12; export encoding/injection and DB/F-05 consistency gate. |
+| 3 | F-14 Advanced analysis and filtering | Student A | Student B | F-05/F-07/F-12; UTC/filter/anonymity behavior and NFR-11 performance gate. |
+| 4 | F-15 Hardening | Student A | Student B | F-12..F-14 plus F-03/F-06/F-08/F-09; rate-limit, Origin, six race regressions and full permission matrix. |
+
+**Execution order:** `contracts + system docs → F-12 tests → F-12 code → F-13 tests → F-13 code → F-14 tests → F-14 code → F-15 tests → F-15 code → final Sprint 3 regression`. F-14 depends on anonymous mode for threshold/no-time behavior; F-15 is last because it validates and hardens the complete Sprint 3 endpoint set.
+
+**Bounded F-15 exclusions:** account-lockout UI, password reset/recovery, 2FA, CAPTCHA and pagination changes are not Sprint 3 hardening deliverables.
+
+## 9. Revision history
 
 | Version | Date | Author | Change |
 |---|---|---|---|
 | v0.1 | 2026-11-10 | `<A>`, `<B>` | Initial plan |
 | v0.2 | 2026-12-09 | Worapol360, aranedlek | Added §3 Sprint 2 scope, owners (A: F-08/F-09/F-10; B: F-06/F-07/F-11), order/dependencies and contract-before-code rule for issue #74; renumbered former §3–§7 to §4–§8 (content unchanged) |
+| v0.3 | 2026-12-13 | Worapol360 | Added ordered Sprint 3 allocation, owners, dependencies and contract→tests→code rule for issue #87 |

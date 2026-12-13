@@ -12,7 +12,7 @@
  *  - question.type === 'free_text': no options permitted.
  *  - question.type === 'multi_select': optional minSelections/maxSelections,
  *    integers with 1 <= min <= max <= option count (defaults 1 and option count).
- *  - client values for ownerId, status, mode are ignored.
+ *  - client values for ownerId and status are ignored.
  */
 
 const TITLE_MAX = 200;
@@ -27,6 +27,20 @@ const OPTIONS_MAX = 10;
 const OPTION_LABEL_MAX = 200;
 const SELECTIONS_MIN = 1;
 const ELIGIBILITY_RESPONDENTS_MAX = 200;
+const SURVEY_MODES = ['identified', 'anonymous'];
+
+export function validateSurveyMode(value, { allowMissing = false } = {}) {
+  if (value === undefined && allowMissing) {
+    return { valid: true, mode: 'identified', fields: [] };
+  }
+  if (!SURVEY_MODES.includes(value)) {
+    return {
+      valid: false,
+      fields: [{ field: 'mode', message: 'Mode must be identified or anonymous' }],
+    };
+  }
+  return { valid: true, mode: value, fields: [] };
+}
 
 export function isRespondentEligible(eligibility, respondentId) {
   if (eligibility?.mode === 'all') return true;

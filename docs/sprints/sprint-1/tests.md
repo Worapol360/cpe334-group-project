@@ -300,7 +300,11 @@ Each test links to its AC (`feature-specs.md`).
 | TC-F05-21 | 10 | E2E | summary request intercepted: (a) HTTP 500 on first call, (b) network abort on first call, (c) 403, (d) 404 | open summary page; for (a)/(b) click `summary-retry` once requests succeed | (a)/(b) `summary-error` + `summary-retry` visible, message human-readable (no stack, no JSON); retry renders the data, `summary-error` gone, `page.url()` unchanged and no full page reload (window marker kept); (c) "not allowed" message and no `summary-retry`; (d) "not found" message and no `summary-retry` |
 | TC-F05-22 | 12 | E2E | survey whose option labels include 200 characters with spaces and 200 characters without spaces; viewports 375 × 667 and 1280 × 800 | open summary page at each viewport | `document.documentElement.scrollWidth <= window.innerWidth`; each long label element shows its full text (`toHaveText`, no truncation) and its bounding box lies inside the viewport width; count and percent elements visible |
 
-## 12. Revision history
+## 12. F-12 supersession note (2026-12-13)
+
+CHG-13 supersedes only the `mode` expectation in TC-F02-11: create-time `mode: "anonymous"` is now honored and persisted as anonymous under F-12. Its session-owned `ownerId` and draft `status` expectations remain unchanged; client-supplied owner/status/role do not override authenticated identity or server-controlled state. The original TC-F02-11 entry and Sprint 1 history are retained.
+
+## 13. Revision history
 
 | Version | Date | Change | Reason |
 |---|---|---|---|
@@ -308,3 +312,4 @@ Each test links to its AC (`feature-specs.md`).
 | v0.2 | 2026-11-14 | F-05 v0.2: counts 8/9 → 13/18 (totals 56/88); TC-F05-03 and TC-F05-09 revised; TC-F05-10..13 and TC-F05-15..19 added; TC-F05-14 reserved | #6 change request |
 | v0.3 | 2026-11-14 | F-05 v0.3: counts 13/18 → 14/21 (totals 57/91); TC-F05-20 (varied response counts), TC-F05-21 (retry variants), TC-F05-22 (long option labels) added; §6 rows for AC-F05-10, 12, 14 updated | Change request 2 from teammate review |
 | v0.4 | 2026-11-28 | F-01 revised (CHG-03): TC-F01-08 updated; TC-F01-16..23 added in §11 for idle/absolute boundaries, sliding renewal, startup config validation, migration backfill, and role parity; §6 traceability rows added for AC-F01-12..19 | Change request CHG-03 (issue #51) |
+| v0.5 | 2026-12-13 | Recorded the F-12 supersession of TC-F02-11's create-time mode expectation; owner/status protections remain unchanged | CHG-13, Issue #88 |
