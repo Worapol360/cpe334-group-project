@@ -1,24 +1,26 @@
 # FeedbackLoop
 
-FeedbackLoop is the CPE 334 Theme 10 class project: a department course-feedback survey tool with two roles, **Survey Owner** (creates and publishes surveys, views aggregate summaries) and **Respondent** (browses published surveys and submits responses). Sprint 1 runs in **identified mode only** — every response is linked to its respondent (BR-09). Repository: <https://github.com/Worapol360/cpe334-group-project>
+FeedbackLoop is the CPE 334 Theme 10 class project: a department course-feedback survey tool with two roles, **Survey Owner** (creates, edits, duplicates, publishes, closes surveys, configures eligibility, views aggregate summaries and raw responses) and **Respondent** (browses eligible published surveys, submits responses, and views own response history). Sprint 1 and Sprint 2 run in **identified mode only** — every response is linked to its respondent (BR-09). Repository: <https://github.com/Worapol360/cpe334-group-project>
 
-## Sprint 1 scope
+## Current release scope (Sprint 1 + Lab 7 + Sprint 2 — `v0.2.0-sprint2`)
 
-Implemented in this release:
+Implemented through Sprint 2:
 
-- Login / logout with a session cookie (F-01)
-- Create a draft survey with questions (F-02)
-- Publish a draft survey (F-03)
-- Submit one response per respondent per survey, with duplicate prevention (F-04)
-- Owner aggregate summary for a published survey (F-05)
+- **F-01 + CHG-03:** Login / logout with server-side HttpOnly session cookie, sliding idle timeout (`SESSION_IDLE_MINUTES`, default 30) and absolute max lifetime (`SESSION_ABSOLUTE_MINUTES`, default 480)
+- **F-02 / F-03:** Create draft surveys, publish draft surveys, role & ownership enforcement
+- **F-04 / F-05:** Submit one response per respondent per survey (duplicate prevention) and owner aggregate summary (`Cache-Control: no-store`, largest-remainder rounding)
+- **F-06:** Draft management — edit, delete, and duplicate draft surveys
+- **F-07:** Additional question types — `free_text` and `multi_select` alongside `single_choice` and `rating`
+- **F-08:** Close published surveys (`closed_at`, rejects late submissions with `409 SURVEY_NOT_OPEN`)
+- **F-09:** Respondent eligibility control (`all` or `selected` up to 200 respondents; ineligible respondents receive `404`)
+- **F-10:** Owner raw-response viewer with pagination (`limit` max 100, identified mode only)
+- **F-11:** Respondent response history with pagination (`GET /api/responses`)
 
-NOT in Sprint 1:
+Deferred to Sprint 3 (`F-12`..`F-15`):
 
-- Anonymous response mode (identified mode only)
-- Closing surveys, eligibility lists, CSV export — these are later sprints
-- A `closed` survey exists only from seed data (`S-CLOSED`); there is no close action in the UI or API
+- Anonymous response mode (`F-12`), CSV export (`F-13`), advanced analysis & filtering (`F-14`), final hardening (`F-15`)
 
-UAT is run locally; cloud deployment is not required for this release.
+Cloud deployment runs automatically on merges to `main` via `.github/workflows/deploy.yml` (GCP Artifact Registry, Cloud SQL Prisma migrations `001`..`008`, Cloud Run, and smoke test).
 
 ## Prerequisites
 
@@ -66,7 +68,7 @@ Run these from the repository root, one step at a time. Leave steps 12 and 13 ru
 
 1. `git clone https://github.com/Worapol360/cpe334-group-project.git`
 2. `cd cpe334-group-project`
-3. `git checkout v0.1.1-sprint1-uat`
+3. `git checkout v0.2.0-sprint2`
 4. `npm install --prefix server`
 5. `npm install --prefix client`
 6. `Copy-Item server\.env.example server\.env`
@@ -95,7 +97,9 @@ All application variables live in `server/.env` (copy of `server/.env.example`).
 | `LOG_LEVEL` | Log verbosity | `info` |
 | `APP_VERSION` | Version reported by `/api/health` | `dev` |
 | `CORS_ALLOWED_ORIGINS` | Allowed browser origins | `http://localhost:5173` |
-| `SESSION_TTL_MINUTES` | Session lifetime in minutes | `60` |
+| `SESSION_IDLE_MINUTES` | Sliding idle session timeout in minutes (CHG-03; must be `> 0` and `<= SESSION_ABSOLUTE_MINUTES`) | `30` |
+| `SESSION_ABSOLUTE_MINUTES` | Absolute max session lifetime in minutes (CHG-03; sets cookie `Max-Age`) | `480` |
+| `SESSION_TTL_MINUTES` | *(Deprecated / ignored)* Legacy Sprint 1 variable replaced by CHG-03 | `60` |
 | `COOKIE_SECURE` | `Secure` cookie flag (keep `false` for local HTTP) | `false` |
 | `POSTGRES_USER` | Database user created by Docker Compose | `feedbackloop` |
 | `POSTGRES_PASSWORD` | Database password (placeholder only) | `change-me` |

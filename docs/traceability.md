@@ -1,6 +1,6 @@
 # Requirements Traceability
 
-Version v0.9 – 2026-12-13 (TC-INT-19 publish/edit race regression; prior v0.8 – 2026-12-13). Chain: **Requirement → Feature/Responsibility → Sprint → AC → Planned test → Result**. The "Actual test / result" columns for Sprint 1 are filled in `sprints/sprint-1/tests.md` §6 after execution; Sprint 2 results will be filled in `sprints/sprint-2/tests.md` §6 after execution.
+Version v0.10 – 2026-12-13 (Sprint 2 release execution results recorded for Issue #79; prior v0.9 – 2026-12-13). Chain: **Requirement → Feature/Responsibility → Sprint → AC → Planned test → Result**. Sprint 1 execution results are in `sprints/sprint-1/tests.md` §6; Sprint 2 execution & release records are in `sprints/sprint-2/tests.md` §10 and `sprints/sprint-2/release-evidence.md`.
 
 ## 1. Functional requirements
 
@@ -12,17 +12,17 @@ Version v0.9 – 2026-12-13 (TC-INT-19 publish/edit race regression; prior v0.8 
 | FR-04 Role-based access | F-01 (guard) + F-02..F-05 (enforcement) | 1 | AC-F01-07, AC-F02-07, AC-F03-05, AC-F04-09, AC-F05-05 | TC-F01-10, TC-F02-10, TC-F03-06, TC-F04-11, TC-F05-06, TC-INT-01 | Executed (sprint-1/tests.md §6) |
 | FR-05 Create survey | F-02 | 1 | AC-F02-01..05, 08, 09, 10 | TC-F02-01..07, 11, 12, 13 | Executed (sprint-1/tests.md §6) |
 | FR-06 List/open own surveys | F-02 | 1 | AC-F02-06 | TC-F02-02, 08, 09 | Executed (sprint-1/tests.md §6) |
-| FR-07 Publish survey | F-03 | 1 | AC-F03-01..05, 09 | TC-F03-01..06, 11, TC-INT-19 | S1 executed; S2 planned (not run) |
+| FR-07 Publish survey | F-03 | 1 | AC-F03-01..05, 09 | TC-F03-01..06, 11, TC-INT-19 | Executed — Pass (S1 + S2 CI #49074172745) |
 | FR-08 List/open published surveys | F-03 | 1 | AC-F03-06 | TC-F03-07, 08 | Executed (sprint-1/tests.md §6) |
 | FR-09 Submit response | F-04 | 1 | AC-F04-01, 03..09, 11..13 | TC-F04-01, 03..11, 14..17 | Executed (sprint-1/tests.md §6) |
 | FR-10 View own response | F-04 | 1 | AC-F04-02, 10, 13 | TC-F04-02, 12, 13, 16 | Executed (sprint-1/tests.md §6) |
 | FR-11 Aggregate summary | F-05 | 1 | AC-F05-01..14 | TC-F05-01..13, 15..22 | Executed (sprint-1/tests.md §6) |
-| FR-12 Draft management | F-06 | 2 | AC-F06-01..10 | TC-F06-01..12, TC-INT-08/09/14/15/16/17/18/19, TC-E2E-06/08 | Planned (not run) |
-| FR-13 Close survey | F-08 | 2 | AC-F08-01..09 | TC-F08-01..13, TC-INT-08/09/14/15/16/17/18, TC-E2E-06/08 | Planned (not run) |
-| FR-14 More question types | F-07 | 2 | AC-F07-01..12 | TC-F07-01..17, TC-INT-08/14/15/17, TC-E2E-07/09 | Planned (not run) |
-| FR-15 Eligibility | F-09 | 2 | AC-F09-01..09 | TC-F09-01..16, TC-INT-08/09/14/15/17/18, TC-E2E-06/08/11 | Planned (not run) |
-| FR-16 Raw-data viewer | F-10 | 2 | AC-F10-01..10 | TC-F10-01..17, TC-INT-08/09/14/15/17/18, TC-E2E-07/10 | Planned (not run) |
-| FR-17 Response history | F-11 | 2 | AC-F11-01..09 | TC-F11-01..11, TC-INT-08/09/14/15/17/18, TC-E2E-07/09 | Planned (not run) |
+| FR-12 Draft management | F-06 | 2 | AC-F06-01..10 | TC-F06-01..12, TC-INT-08/09/14/15/16/17/18/19, TC-E2E-06/08 | Executed — Pass (CI #49074172745, sprint-2/release-evidence.md) |
+| FR-13 Close survey | F-08 | 2 | AC-F08-01..09 | TC-F08-01..13, TC-INT-08/09/14/15/16/17/18, TC-E2E-06/08 | Executed — Pass (CI #49074172745, sprint-2/release-evidence.md) |
+| FR-14 More question types | F-07 | 2 | AC-F07-01..12 | TC-F07-01..17, TC-INT-08/14/15/17, TC-E2E-07/09 | Executed — Pass (CI #49074172745, sprint-2/release-evidence.md) |
+| FR-15 Eligibility | F-09 | 2 | AC-F09-01..09 | TC-F09-01..16, TC-INT-08/09/14/15/17/18, TC-E2E-06/08/11 | Executed — Pass (CI #49074172745, sprint-2/release-evidence.md) |
+| FR-16 Raw-data viewer | F-10 | 2 | AC-F10-01..10 | TC-F10-01..17, TC-INT-08/09/14/15/17/18, TC-E2E-07/10 | Executed — Pass (CI #49074172745, sprint-2/release-evidence.md) |
+| FR-17 Response history | F-11 | 2 | AC-F11-01..09 | TC-F11-01..11, TC-INT-08/09/14/15/17/18, TC-E2E-07/09 | Executed — Pass (CI #49074172745, sprint-2/release-evidence.md) |
 | FR-18 Anonymous mode | F-12 | 3 | planned | – | Planned (Sprint 3) |
 | FR-19 CSV export | F-13 | 3 | planned | – | Planned (Sprint 3) |
 | FR-20 Advanced analysis | F-14 | 3 | planned | – | Planned (Sprint 3) |
@@ -31,17 +31,17 @@ Version v0.9 – 2026-12-13 (TC-INT-19 publish/edit race regression; prior v0.8 
 
 | Requirement | Feature | Sprint | AC | Planned tests | Result |
 |---|---|---|---|---|---|
-| BR-01 One response per respondent per survey | F-04 | 1 | AC-F04-03, 04 | TC-F04-03, 04, TC-INT-05/16 | S1 executed; S2 planned (not run) |
-| BR-02 Only published accepts responses | F-03 (visibility), F-04 (rejection), F-08 (close rejects) | 1 / 2 | AC-F03-06, AC-F04-05, AC-F08-05 | TC-F03-07, 08, TC-F04-05, TC-F08-05, 11, TC-INT-15/16 | S1 executed; S2 planned (not run) |
-| BR-03 Publish only by owner, from draft | F-03 | 1 | AC-F03-01..04 | TC-F03-01..05, TC-INT-19 | S1 executed; S2 planned (not run) |
-| BR-04 Structure modifiable only in draft | F-03 (guard), F-06 (endpoint) | 1 / 2 | AC-F03-07, AC-F06-01, 02, 03 | TC-F03-09, TC-F06-01, 02, 03, 11, TC-INT-14/15/16/19 | S1 executed; S2 planned (not run) |
-| BR-05 Valid survey definition | F-02, F-03 (S1); F-06 (re-check), F-07 (new types, CHG-04) | 1 / 2 | AC-F02-02..05, AC-F03-08, AC-F07-01, 02, 07, 08, AC-F06-08 | TC-F02-03..07, TC-F03-10, TC-F07-01, 02, 07, 08, TC-F06-02, 08 | S1 executed; S2 planned (not run) |
-| BR-06 Valid response | F-04 (S1); F-07 (new answer shapes, CHG-04) | 1 / 2 | AC-F04-06, 07, 08, AC-F07-03..06, 08 | TC-F04-06..10, TC-F07-03..06, 08, 13 | S1 executed; S2 planned (not run) |
-| BR-07 Data visibility | F-04, F-05 (S1); F-10 (raw viewer, revised CHG-04), F-11 (respondent part) | 1 / 2 | AC-F04-10, AC-F05-05, 06, AC-F10-01..05, AC-F11-01..04, 08 | TC-F04-12, 13, TC-F05-06, 07, TC-F10-01..05, 13, TC-F11-01, 04, 08, 11, TC-INT-14/15/18, TC-E2E-10/11 | S1 executed; S2 planned (not run) |
-| BR-08 Role/ownership from session only | F-01..F-05 (S1); F-06..F-11 (S2 enforcement) | 1 / 2 | AC-F02-08, AC-F04-09, 11, AC-F06-05, AC-F09-08, AC-F11-06, 08 | TC-F02-11, TC-F04-11, 14, TC-F06-05, TC-F09-08, TC-F11-06, 08, TC-INT-14/17/18 | S1 executed; S2 planned (not run) |
-| BR-09 Identified mode | F-02, F-04 (S1); F-07 (D-09), F-10 (mode guard, S2) | 1 / 2 | AC-F02-01, AC-F04-01, AC-F07-11, AC-F10-08 | TC-F02-01, TC-F04-01, TC-F07-11, TC-F10-08, 13 | S1 executed; S2 planned (not run) |
-| BR-10 Eligibility (S1 assumption; replaced by F-09 in CHG-04) | F-04 (S1), F-09 (S2) | 1 / 2 | AC-F04-01, AC-F09-01..08 | TC-F04-01, TC-E2E-01, TC-F09-01..08, 10, 11, TC-INT-14/15/17, TC-E2E-08/11 | S1 executed; S2 planned (not run) |
-| BR-11 Close rules | F-08 | 2 | AC-F08-01..09 | TC-F08-01..13, TC-INT-08/14/15/16/17/18, TC-E2E-06/08 | Planned (not run) |
+| BR-01 One response per respondent per survey | F-04 | 1 | AC-F04-03, 04 | TC-F04-03, 04, TC-INT-05/16 | Executed — Pass (S1 + S2 CI #49074172745) |
+| BR-02 Only published accepts responses | F-03 (visibility), F-04 (rejection), F-08 (close rejects) | 1 / 2 | AC-F03-06, AC-F04-05, AC-F08-05 | TC-F03-07, 08, TC-F04-05, TC-F08-05, 11, TC-INT-15/16 | Executed — Pass (S1 + S2 CI #49074172745) |
+| BR-03 Publish only by owner, from draft | F-03 | 1 | AC-F03-01..04 | TC-F03-01..05, TC-INT-19 | Executed — Pass (S1 + S2 CI #49074172745) |
+| BR-04 Structure modifiable only in draft | F-03 (guard), F-06 (endpoint) | 1 / 2 | AC-F03-07, AC-F06-01, 02, 03 | TC-F03-09, TC-F06-01, 02, 03, 11, TC-INT-14/15/16/19 | Executed — Pass (S1 + S2 CI #49074172745) |
+| BR-05 Valid survey definition | F-02, F-03 (S1); F-06 (re-check), F-07 (new types, CHG-04) | 1 / 2 | AC-F02-02..05, AC-F03-08, AC-F07-01, 02, 07, 08, AC-F06-08 | TC-F02-03..07, TC-F03-10, TC-F07-01, 02, 07, 08, TC-F06-02, 08 | Executed — Pass (S1 + S2 CI #49074172745) |
+| BR-06 Valid response | F-04 (S1); F-07 (new answer shapes, CHG-04) | 1 / 2 | AC-F04-06, 07, 08, AC-F07-03..06, 08 | TC-F04-06..10, TC-F07-03..06, 08, 13 | Executed — Pass (S1 + S2 CI #49074172745) |
+| BR-07 Data visibility | F-04, F-05 (S1); F-10 (raw viewer, revised CHG-04), F-11 (respondent part) | 1 / 2 | AC-F04-10, AC-F05-05, 06, AC-F10-01..05, AC-F11-01..04, 08 | TC-F04-12, 13, TC-F05-06, 07, TC-F10-01..05, 13, TC-F11-01, 04, 08, 11, TC-INT-14/15/18, TC-E2E-10/11 | Executed — Pass (S1 + S2 CI #49074172745) |
+| BR-08 Role/ownership from session only | F-01..F-05 (S1); F-06..F-11 (S2 enforcement) | 1 / 2 | AC-F02-08, AC-F04-09, 11, AC-F06-05, AC-F09-08, AC-F11-06, 08 | TC-F02-11, TC-F04-11, 14, TC-F06-05, TC-F09-08, TC-F11-06, 08, TC-INT-14/17/18 | Executed — Pass (S1 + S2 CI #49074172745) |
+| BR-09 Identified mode | F-02, F-04 (S1); F-07 (D-09), F-10 (mode guard, S2) | 1 / 2 | AC-F02-01, AC-F04-01, AC-F07-11, AC-F10-08 | TC-F02-01, TC-F04-01, TC-F07-11, TC-F10-08, 13 | Executed — Pass (S1 + S2 CI #49074172745) |
+| BR-10 Eligibility (S1 assumption; replaced by F-09 in CHG-04) | F-04 (S1), F-09 (S2) | 1 / 2 | AC-F04-01, AC-F09-01..08 | TC-F04-01, TC-E2E-01, TC-F09-01..08, 10, 11, TC-INT-14/15/17, TC-E2E-08/11 | Executed — Pass (S1 + S2 CI #49074172745) |
+| BR-11 Close rules | F-08 | 2 | AC-F08-01..09 | TC-F08-01..13, TC-INT-08/14/15/16/17/18, TC-E2E-06/08 | Executed — Pass (CI #49074172745) |
 | BR-12 Anonymous separation | F-12 | 3 | planned | – | Planned (Sprint 3) |
 
 ## 3. Non-functional requirements
@@ -63,22 +63,22 @@ Version v0.9 – 2026-12-13 (TC-INT-19 publish/edit race regression; prior v0.8 
 
 ### Issue #78 system-test mappings
 
-Every new system-level test is **Planned (not run)** and maps to an existing acceptance criterion. AC-F02-09 is defined in `sprints/sprint-1/feature-specs.md`; all other ACs below are in the Sprint 2 feature specifications.
+System tests from Issue #78 (PR #86, merged into `sprint2-staging` @ `3036777`) were executed in CI Run `49074172745` (266/266 passing). AC-F02-09 is defined in `sprints/sprint-1/feature-specs.md`; all other ACs below are in the Sprint 2 feature specifications.
 
 | Test | ACs covered | Result |
 |---|---|---|
-| TC-INT-14 | AC-F01-04; AC-F03-05; AC-F04-09; AC-F06-04/05; AC-F07-01/03; AC-F08-04; AC-F09-04/05/08; AC-F10-05; AC-F11-01/04/08 | Planned (not run) |
-| TC-INT-15 | AC-F06-01; AC-F07-01/02/03/05/09; AC-F08-01/05/06/07; AC-F09-02/04/05/09; AC-F10-01/03; AC-F11-01/05/07 | Planned (not run) |
-| TC-INT-16 | AC-F03-01/02; AC-F04-04; AC-F06-01/02/11; AC-F08-02/05 | Planned (not run) |
-| TC-INT-17 | AC-F01-05/12/13/14/15/19; AC-F06-05; AC-F09-08; AC-F10-05; AC-F11-04/08 | Planned (not run) |
-| TC-INT-18 | AC-F01-09; AC-F06-09; AC-F09-08; AC-F10-05; AC-F11-04 | Planned (not run) |
-| TC-INT-19 | AC-F03-01/02; AC-F06-01/02 | Planned (not run) |
-| TC-INT-20 | AC-F03-01/02; AC-F06-01/02 | Planned (not run) |
-| TC-E2E-08 | AC-F06-10; AC-F08-09; AC-F09-09 | Planned (not run) |
-| TC-E2E-09 | AC-F07-12; AC-F11-01/09 | Planned (not run) |
-| TC-E2E-10 | AC-F10-03/10 | Planned (not run) |
-| TC-E2E-11 | AC-F09-04/09 | Planned (not run) |
-| TC-E2E-12 | AC-F02-09 (Sprint 1) | Planned (not run) |
+| TC-INT-14 | AC-F01-04; AC-F03-05; AC-F04-09; AC-F06-04/05; AC-F07-01/03; AC-F08-04; AC-F09-04/05/08; AC-F10-05; AC-F11-01/04/08 | Executed — Pass (CI #49074172745) |
+| TC-INT-15 | AC-F06-01; AC-F07-01/02/03/05/09; AC-F08-01/05/06/07; AC-F09-02/04/05/09; AC-F10-01/03; AC-F11-01/05/07 | Executed — Pass (CI #49074172745) |
+| TC-INT-16 | AC-F03-01/02; AC-F04-04; AC-F06-01/02/11; AC-F08-02/05 | Executed — Pass (CI #49074172745) |
+| TC-INT-17 | AC-F01-05/12/13/14/15/19; AC-F06-05; AC-F09-08; AC-F10-05; AC-F11-04/08 | Executed — Pass (CI #49074172745) |
+| TC-INT-18 | AC-F01-09; AC-F06-09; AC-F09-08; AC-F10-05; AC-F11-04 | Executed — Pass (CI #49074172745) |
+| TC-INT-19 | AC-F03-01/02; AC-F06-01/02 | Executed — Pass (CI #49074172745) |
+| TC-INT-20 | AC-F03-01/02; AC-F06-01/02 | Executed — Pass (CI #49074172745) |
+| TC-E2E-08 | AC-F06-10; AC-F08-09; AC-F09-09 | Executed — Pass (CI #49074172745) |
+| TC-E2E-09 | AC-F07-12; AC-F11-01/09 | Executed — Pass (CI #49074172745) |
+| TC-E2E-10 | AC-F10-03/10 | Executed — Pass (CI #49074172745) |
+| TC-E2E-11 | AC-F09-04/09 | Executed — Pass (CI #49074172745) |
+| TC-E2E-12 | AC-F02-09 (Sprint 1) | Pending implementation (`e2e/f02.spec.js` tracked for Sprint 3 hardening #91) |
 
 **TO CONFIRM:** CHG-06 remains pending teammate confirmation; the owner-respondents-list endpoint, response shape and permissions are now recorded in system-SDS §§6.1/7. `e2e/f02.spec.js` remains absent from the current workspace listing; TC-E2E-12 specifies its target path and title requirements, but implementation is outside this docs-only change.
 
