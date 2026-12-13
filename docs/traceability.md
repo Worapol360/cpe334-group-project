@@ -73,6 +73,7 @@ Every new system-level test is **Planned (not run)** and maps to an existing acc
 | TC-INT-17 | AC-F01-05/12/13/14/15/19; AC-F06-05; AC-F09-08; AC-F10-05; AC-F11-04/08 | Planned (not run) |
 | TC-INT-18 | AC-F01-09; AC-F06-09; AC-F09-08; AC-F10-05; AC-F11-04 | Planned (not run) |
 | TC-INT-19 | AC-F03-01/02; AC-F06-01/02 | Planned (not run) |
+| TC-INT-20 | AC-F03-01/02; AC-F06-01/02 | Planned (not run) |
 | TC-E2E-08 | AC-F06-10; AC-F08-09; AC-F09-09 | Planned (not run) |
 | TC-E2E-09 | AC-F07-12; AC-F11-01/09 | Planned (not run) |
 | TC-E2E-10 | AC-F10-03/10 | Planned (not run) |
@@ -105,5 +106,6 @@ Every new system-level test is **Planned (not run)** and maps to an existing acc
 | CHG-07 | 2026-12-12 | Clarified TC-F10-08 setup: simulate `mode != 'identified'` at the Prisma read boundary instead of inserting a row, because D-09's database `CHECK (mode='identified')` constraint rejects other values | Team (issue #77) | `docs/sprints/sprint-2/tests.md` (TC-F10-08), `docs/sprints/sprint-2/feature-specs.md` (AC-F10-08) |
 | CHG-08 | 2026-12-13 | Added planned Issue #78 system-test mappings TC-INT-14..18 and TC-E2E-08..12, with explicit open contract confirmations | Team (issue #78) | `docs/sprints/sprint-2/tests.md`, this file |
 | CHG-09 | 2026-12-13 | Followed up Issue #78 system-test contract: synchronized CHG-06 SDS references while leaving its approval pending; specified the Lab 7 integration fixture, TC-E2E-12 file/title, and publish/edit/delete race outcomes | Team (issue #78) | `docs/system-sds.md` (§6.1, §7), `docs/sprints/sprint-2/tests.md`, this file |
+| CHG-10 | 2026-12-13 | Added planned TC-INT-20 for the publish/delete race, preserving F-03 publish status semantics and checking the F-06 other-owner 404 rule | Team (issue #78) | `docs/sprints/sprint-2/tests.md`, this file |
 
 *(Add a row for each later change; never delete rows.)*
