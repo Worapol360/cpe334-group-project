@@ -269,7 +269,7 @@ describe('F-14 UTC date boundary invariance and NFR-11 performance benchmark', (
             answerRows.push({
               responseId,
               questionId: q.id,
-              optionId: null,
+              optionId: q.options[rIdx % q.options.length].id,
               ratingValue: null,
               textValue: null,
             });

@@ -136,7 +136,7 @@ async function insertIdentifiedResponse(
     data: {
       responseId: response.id,
       questionId: multiQ.id,
-      optionId: multiIndexes.length === 1 ? multiQ.options[multiIndexes[0]].id : null,
+      optionId: multiQ.options[multiIndexes[0]].id,
     },
   });
   await prisma.answerOption.createMany({
